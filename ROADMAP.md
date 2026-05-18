@@ -1,58 +1,58 @@
 # ROADMAP.md — `freellama`
 
-> **Назначение документа.** Техническое задание и одновременно roadmap нового
-> отдельного проекта `freellama`. Покрывает финальное состояние v1.0:
-> структуру репо, имена модулей и функций, конфиг, API-поверхность всех
-> трёх протоколов, провайдеров, failover-движок, CLI, агент-launcher'ы,
-> watcher, тесты, docker, distribution. Никаких отсылок к каким-либо
-> существующим OSS-проектам — `freellama` пишется с нуля. Код-стиль —
-> `~/.claude/CLAUDE.md` + `~/.claude/rules/python.md`.
+> **Purpose of this document.** Technical specification and roadmap in one for the
+> standalone `freellama` project. Covers the final v1.0 state: repo layout,
+> module and function names, configuration, the full API surface for all
+> three protocols, providers, the failover engine, the CLI, agent
+> launchers, the watcher, tests, docker, and distribution. No references
+> to any existing OSS projects — `freellama` is written from scratch.
+> Code style — `~/.claude/CLAUDE.md` + `~/.claude/rules/python.md`.
 
 ---
 
-## 1. Концепция и позиционирование
+## 1. Concept and positioning
 
-**`freellama` — это локальный сервер, эмулирующий Ollama, который вместо
-GPU использует пул бесплатных tier'ов облачных LLM-провайдеров с
-автоматическим failover'ом.**
+**`freellama` is a local server that emulates Ollama and, instead of
+using a GPU, relies on a pool of free-tier cloud LLM providers with
+automatic failover.**
 
-Drop-in замена Ollama-бинарника на порту `11434`. Любой клиент,
-который умеет говорить с Ollama (Open WebUI, LobeChat, Continue,
-Page Assist, n8n, AnythingLLM, Cherry Studio), получает доступ к
-~30+ бесплатным моделям через единый endpoint. Параллельно сервер
-говорит на OpenAI- и Anthropic-протоколах, что позволяет одной
-командой запустить Claude Code, OpenClaw, Aider, Continue, Cursor
-без оплаты вендорам.
+A drop-in replacement for the Ollama binary on port `11434`. Any client
+that knows how to talk to Ollama (Open WebUI, LobeChat, Continue,
+Page Assist, n8n, AnythingLLM, Cherry Studio) gets access to ~30+ free
+models through a single endpoint. The server also speaks OpenAI and
+Anthropic protocols, which lets you launch Claude Code, OpenClaw, Aider,
+Continue, and Cursor with a single command — no vendor payments needed.
 
-### Ценностное предложение в одной фразе
+### Value proposition in one sentence
 
-> Один локальный endpoint, три протокола (Ollama / OpenAI / Anthropic),
-> семь бесплатных провайдеров, ноль конфигурации после установки.
+> One local endpoint, three protocols (Ollama / OpenAI / Anthropic),
+> seven free providers, zero configuration after install.
 
-### Не-цели (что `freellama` **не** делает)
+### Non-goals (what `freellama` does **not** do)
 
-- Не хостит модели локально (для этого есть настоящая Ollama, которую
-  мы умеем втягивать как один из провайдеров).
-- Не предоставляет облачный SaaS — local-first, BYO ключи, твоя
-  машина ходит к провайдерам напрямую.
-- Не управляет квотами / биллингом — провайдер сам это делает.
-- Не fine-tune'ит, не тренирует, не хостит embeddings-store.
-- Не пытается обходить ToS провайдеров — использует только их
-  публично заявленные free tier'ы.
+- It does not host models locally (real Ollama already does that, and we
+  can pull it in as one of the providers).
+- It is not a cloud SaaS — local-first, BYO keys, your machine talks to
+  providers directly.
+- It does not manage quotas or billing — that is the provider's job.
+- It does not fine-tune, train, or host an embeddings store.
+- It does not try to circumvent provider ToS — only their publicly
+  declared free tiers are used.
 
-### Целевая аудитория
+### Target audience
 
-1. **Ollama-power-users** — у них уже подключены Open WebUI / LobeChat /
-   Continue к локальной Ollama, GPU не тянет большие модели, хотят
-   расширить каталог без покупки железа.
-2. **Coding-CLI пользователи** — хотят Claude Code / OpenClaw / Aider
-   без $20/мес подписки.
-3. **Self-hoster'ы / homelab** — хотят единый шлюз для всей домашней
-   сети с failover'ом.
+1. **Ollama power-users** — they already have Open WebUI / LobeChat /
+   Continue wired to a local Ollama, but their GPU can't handle the
+   larger models and they want to expand the catalog without buying
+   hardware.
+2. **Coding-CLI users** — they want Claude Code / OpenClaw / Aider
+   without a $20/month subscription.
+3. **Self-hosters / homelab** — they want a single gateway for the whole
+   home network with failover.
 
 ---
 
-## 2. Архитектура (поток запроса)
+## 2. Architecture (request flow)
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
@@ -93,39 +93,40 @@ Page Assist, n8n, AnythingLLM, Cherry Studio), получает доступ к
 
            ┌──────────────────────────────────────────┐
            │           freellama-watcher              │
-           │   probe head of chain каждые 60s         │
-           │   при провале → rotate, обновить health  │
-           │   состояние: ~/.freellama/watcher.json   │
+           │   probe head of chain every 60s          │
+           │   on failure → rotate, update health     │
+           │   state: ~/.freellama/watcher.json       │
            └──────────────────────────────────────────┘
 ```
 
-### Принципы
+### Principles
 
-- **Один внутренний канонический формат** — `core.types.ChatRequest` /
-  `ChatResponseChunk`. Любой входящий протокол (Ollama / OpenAI /
-  Anthropic) приводится к нему на входе, любой исходящий восстанавливается
-  на выходе. Это даёт N+M translator'ов вместо N×M.
-- **Провайдер — это адаптер canonical-формата к одной реальной HTTP-API.**
-  Никакой бизнес-логики, никакого failover'а внутри — только перевод
-  туда-обратно и парсинг ошибок.
-- **Failover живёт в `core/router.py`.** Один цикл по chain'у, без
-  знания провайдер-специфики.
-- **Cooldown — отдельная in-memory структура** с TTL по `(provider, key,
-  error_class)`. Stateless между перезапусками (нет смысла переносить —
-  cooldown'ы короткие).
-- **Health-score** — отдельная **persistent** структура
-  (`~/.freellama/health.json`), скользящее окно 50 последних запросов
-  на пару `(provider, key)`.
+- **One internal canonical format** — `core.types.ChatRequest` /
+  `ChatResponseChunk`. Any incoming protocol (Ollama / OpenAI /
+  Anthropic) is normalised into it on the way in, and any outgoing one
+  is reconstructed from it on the way out. This yields N+M translators
+  instead of N×M.
+- **A provider is an adapter from the canonical format to one real HTTP
+  API.** No business logic, no failover inside — only translation in
+  both directions and error parsing.
+- **Failover lives in `core/router.py`.** A single loop over the chain,
+  with no knowledge of provider specifics.
+- **Cooldown is a separate in-memory structure** with a TTL keyed by
+  `(provider, key, error_class)`. Stateless across restarts (no point
+  carrying it over — cooldowns are short).
+- **Health score is a separate **persistent** structure**
+  (`~/.freellama/health.json`), a rolling window of the last 50 requests
+  per `(provider, key)` pair.
 
 ---
 
-## 3. Структура репозитория
+## 3. Repository structure
 
 ```
 freellama/
 ├── pyproject.toml
 ├── README.md
-├── ROADMAP.md                  # этот файл
+├── ROADMAP.md                  # this file
 ├── CHANGELOG.md                # Keep-a-Changelog
 ├── LICENSE                     # MIT
 ├── .gitignore
@@ -136,21 +137,21 @@ freellama/
 ├── docker-compose.yml
 ├── .github/
 │   └── workflows/
-│       ├── ci.yml              # ruff + mypy + pytest по матрице 3.11/3.12/3.13
+│       ├── ci.yml              # ruff + mypy + pytest matrix on 3.11/3.12/3.13
 │       └── release.yml         # tag → build → PyPI + GHCR
 ├── docs/
 │   ├── architecture.md
-│   ├── providers.md            # таблица capability-матрицы
+│   ├── providers.md            # capability matrix table
 │   ├── agents.md               # claude / openclaw / codex / gemini / aider / continue / cursor
-│   ├── security.md             # LAN exposure, auth, ключи
+│   ├── security.md             # LAN exposure, auth, keys
 │   └── api/
-│       ├── ollama.md           # /api/* endpoints с примерами curl
+│       ├── ollama.md           # /api/* endpoints with curl examples
 │       ├── openai.md           # /v1/* endpoints
 │       └── anthropic.md        # /anthropic/v1/* endpoints
 ├── freellama/
 │   ├── __init__.py             # __version__ = "0.1.0"
 │   ├── __main__.py             # python -m freellama → cli.main:main
-│   ├── config.py               # FreellamaConfig из env
+│   ├── config.py               # FreellamaConfig from env
 │   ├── logging_setup.py        # LOGGING dict + setup_logging()
 │   │
 │   ├── cli/
@@ -167,7 +168,7 @@ freellama/
 │   │   ├── cmd_bind.py         # bind aider / continue / cursor / lobechat
 │   │   ├── cmd_migrate_ollama.py
 │   │   ├── cmd_telemetry.py
-│   │   ├── cmd_dashboard.py    # TUI на rich
+│   │   ├── cmd_dashboard.py    # TUI on rich
 │   │   └── watcher.py          # entry "freellama-watcher"
 │   │
 │   ├── server/
@@ -200,7 +201,7 @@ freellama/
 │   │   ├── huggingface.py
 │   │   ├── cerebras.py
 │   │   ├── cloudflare_wai.py
-│   │   └── ollama_backend.py   # локальная Ollama на 11435 как provider
+│   │   └── ollama_backend.py   # local Ollama on 11435 as provider
 │   │
 │   ├── core/
 │   │   ├── __init__.py
@@ -220,13 +221,13 @@ freellama/
 │   │
 │   ├── integrations/
 │   │   ├── __init__.py
-│   │   ├── base.py             # BaseIntegration (run + bind интерфейсы)
+│   │   ├── base.py             # BaseIntegration (run + bind interfaces)
 │   │   ├── claude_code.py
 │   │   ├── openclaw.py
 │   │   ├── codex.py
 │   │   ├── gemini.py
 │   │   ├── aider.py
-│   │   ├── continue_.py        # underscore чтобы не конфликтовать с keyword
+│   │   ├── continue_.py        # underscore so it doesn't clash with the keyword
 │   │   ├── cursor.py
 │   │   └── lobechat.py
 │   │
@@ -248,14 +249,14 @@ freellama/
 │   │   ├── test_stream_framing.py
 │   │   └── test_router_failover.py
 │   ├── integration/
-│   │   ├── test_api_ollama.py       # FastAPI TestClient + httpx-mock провайдеров
+│   │   ├── test_api_ollama.py       # FastAPI TestClient + httpx-mock for providers
 │   │   ├── test_api_openai.py
 │   │   ├── test_api_anthropic.py
 │   │   └── test_streaming.py
-│   ├── e2e/                          # marker e2e, opt-in через FREELLAMA_E2E=1
+│   ├── e2e/                          # marker e2e, opt-in via FREELLAMA_E2E=1
 │   │   ├── test_claude_code_launch.py
 │   │   ├── test_openclaw_launch.py
-│   │   └── test_openwebui_compat.py  # docker-compose с openwebui
+│   │   └── test_openwebui_compat.py  # docker-compose with openwebui
 │   └── fixtures/
 │       ├── ollama_responses/
 │       ├── openai_responses/
@@ -263,24 +264,24 @@ freellama/
 │
 └── scripts/
     ├── release.sh
-    └── update_provider_catalogs.py   # обновление *_model_metadata.py
+    └── update_provider_catalogs.py   # refresh *_model_metadata.py
 ```
 
-### Конвенции имён (из `~/.claude/rules/python.md`)
+### Naming conventions (from `~/.claude/rules/python.md`)
 
-| Что | Стиль | Пример |
+| Item | Style | Example |
 |---|---|---|
-| Модули | `snake_case.py` | `model_resolver.py` |
-| Функции | глагол + существительное | `fetch_free_models`, `dispatch_chat`, `resolve_model_name` |
-| Классы | `PascalCase` | `OpenRouterProvider`, `CooldownMatrix`, `KeyRing` |
-| Константы | `UPPER_CASE` | `DEFAULT_PORT`, `COOLDOWN_SECONDS`, `TRUSTED_PROVIDERS` |
-| Pydantic-модели | `PascalCase`, суффикс по роли | `ChatRequest`, `ChatResponseChunk`, `EmbeddingRequest` |
-| Тесты | `test_<unit>.py` + `def test_<behavior>():` | `test_router_failover.py::test_skips_cooling_key` |
-| Никаких ведущих `_` | даже для «приватного» — все имена видимые | не `_test_model`, а `probe_model` |
+| Modules | `snake_case.py` | `model_resolver.py` |
+| Functions | verb + noun | `fetch_free_models`, `dispatch_chat`, `resolve_model_name` |
+| Classes | `PascalCase` | `OpenRouterProvider`, `CooldownMatrix`, `KeyRing` |
+| Constants | `UPPER_CASE` | `DEFAULT_PORT`, `COOLDOWN_SECONDS`, `TRUSTED_PROVIDERS` |
+| Pydantic models | `PascalCase`, role-based suffix | `ChatRequest`, `ChatResponseChunk`, `EmbeddingRequest` |
+| Tests | `test_<unit>.py` + `def test_<behavior>():` | `test_router_failover.py::test_skips_cooling_key` |
+| No leading `_` | even for "private" — every name is visible | not `_test_model`, but `probe_model` |
 
 ---
 
-## 4. Конфигурация
+## 4. Configuration
 
 ### 4.1. Environment variables
 
@@ -293,24 +294,24 @@ FREELLAMA_PORT=11434              # default 11434 (Ollama-compat)
 FREELLAMA_HOME=~/.freellama       # default ~/.freellama
 
 # Security
-FREELLAMA_TOKEN=                  # optional shared-secret; ПУСТАЯ или unset = auth выключен.
-                                  # Если задана — требуется Bearer-заголовок для всех
-                                  # /api/* /v1/* /anthropic/v1/* эндпоинтов.
-                                  # /health /ready /metrics /docs всегда без auth.
+FREELLAMA_TOKEN=                  # optional shared-secret; EMPTY or unset = auth disabled.
+                                  # If set, a Bearer header is required for all
+                                  # /api/* /v1/* /anthropic/v1/* endpoints.
+                                  # /health /ready /metrics /docs are always auth-free.
 
 # Behaviour
 FREELLAMA_LOG_LEVEL=INFO          # DEBUG / INFO / WARNING / ERROR
 FREELLAMA_TELEMETRY=off           # off (default) / on
-FREELLAMA_COOLDOWN_SECONDS=60     # cooldown для RATE_LIMIT-классов ошибок
-FREELLAMA_REQUEST_TIMEOUT=120     # таймаут запроса к провайдеру (сек)
-FREELLAMA_HEALTH_WINDOW=50        # размер окна health-score
-FREELLAMA_MODEL_CATALOG_TTL=21600 # 6 часов в секундах
+FREELLAMA_COOLDOWN_SECONDS=60     # cooldown for RATE_LIMIT-class errors
+FREELLAMA_REQUEST_TIMEOUT=120     # provider request timeout (seconds)
+FREELLAMA_HEALTH_WINDOW=50        # health-score window size
+FREELLAMA_MODEL_CATALOG_TTL=21600 # 6 hours in seconds
 
 # Local Ollama as backend
-OLLAMA_BACKEND_URL=               # http://127.0.0.1:11435 если хочешь
-                                  # втянуть локальную Ollama в failover
+OLLAMA_BACKEND_URL=               # http://127.0.0.1:11435 if you want
+                                  # to fold a local Ollama into the failover chain
 
-# Provider keys — одинаковая схема для всех 7 провайдеров
+# Provider keys — same schema for all 7 providers
 OPENROUTER_API_KEY=sk-or-v1-...
 OPENROUTER_API_KEY_2=sk-or-v1-...
 OPENROUTER_API_KEY_3=sk-or-v1-...
@@ -328,18 +329,19 @@ CEREBRAS_API_KEY=csk-...
 CEREBRAS_API_KEY_2=csk-...
 
 CLOUDFLARE_WAI_API_KEY=...        # API token
-CLOUDFLARE_ACCOUNT_ID=...         # обязателен для CF
+CLOUDFLARE_ACCOUNT_ID=...         # required for CF
 ```
 
-### 4.2. `.env` файл
+### 4.2. `.env` file
 
-Грузится из `~/.freellama/.env` через `python-dotenv` на старте.
-Env-переменные процесса перебивают `.env`. Это даёт два сценария:
+Loaded from `~/.freellama/.env` via `python-dotenv` at startup.
+Process environment variables override `.env`. This gives you two
+scenarios:
 
-- **Установка для одного user'а** — `freellama init` пишет `~/.freellama/.env`,
-  ничего больше делать не надо.
-- **Docker / systemd** — `.env` монтируется/наследуется через unit-файл,
-  user-home может вообще не существовать.
+- **Single-user install** — `freellama init` writes `~/.freellama/.env`
+  and there's nothing else to do.
+- **Docker / systemd** — `.env` is mounted/inherited via the unit file,
+  and the user home directory may not exist at all.
 
 ### 4.3. `freellama/config.py`
 
@@ -399,28 +401,28 @@ def load_config() -> FreellamaConfig:
 
 ---
 
-## 5. Server (FastAPI) — три протокола на одном порту
+## 5. Server (FastAPI) — three protocols on one port
 
 ### 5.1. Endpoint matrix
 
-#### Ollama-протокол (`/api/*`)
+#### Ollama protocol (`/api/*`)
 
-| Method | Path | Поддерживается? | Заметка |
+| Method | Path | Supported? | Notes |
 |---|---|---|---|
-| GET | `/api/version` | да | возвращает `{"version": "freellama-1.0.0"}` (mock Ollama 0.5.x для совместимости клиентов) |
-| GET | `/api/tags` | да | список всех доступных моделей в Ollama-shape |
-| POST | `/api/show` | да | детали по модели |
-| GET | `/api/ps` | да | пустой массив — мы не «держим модели в памяти» |
-| POST | `/api/chat` | да | NDJSON stream / non-stream |
-| POST | `/api/generate` | да | NDJSON stream / non-stream |
-| POST | `/api/embed` / `/api/embeddings` | да | оба алиаса (Ollama переименовала endpoint в 0.2) |
-| POST | `/api/pull` | stub | сразу `{"status":"success"}`, ничего не качаем |
-| POST | `/api/push` | stub | 501 с человеческим объяснением |
+| GET | `/api/version` | yes | returns `{"version": "freellama-1.0.0"}` (mocks Ollama 0.5.x for client compatibility) |
+| GET | `/api/tags` | yes | list of every available model in Ollama shape |
+| POST | `/api/show` | yes | per-model details |
+| GET | `/api/ps` | yes | empty array — we don't "keep models in memory" |
+| POST | `/api/chat` | yes | NDJSON stream / non-stream |
+| POST | `/api/generate` | yes | NDJSON stream / non-stream |
+| POST | `/api/embed` / `/api/embeddings` | yes | both aliases (Ollama renamed the endpoint in 0.2) |
+| POST | `/api/pull` | stub | immediate `{"status":"success"}`, nothing is downloaded |
+| POST | `/api/push` | stub | 501 with a human-readable explanation |
 | DELETE | `/api/delete` | stub | 501 |
 | POST | `/api/copy` | stub | 501 |
 | POST | `/api/create` | stub | 501 |
 
-#### OpenAI-протокол (`/v1/*`)
+#### OpenAI protocol (`/v1/*`)
 
 | Method | Path |
 |---|---|
@@ -429,19 +431,19 @@ def load_config() -> FreellamaConfig:
 | POST | `/v1/completions` (legacy completions) |
 | POST | `/v1/embeddings` |
 
-#### Anthropic-протокол (`/anthropic/v1/*`)
+#### Anthropic protocol (`/anthropic/v1/*`)
 
 | Method | Path |
 |---|---|
 | POST | `/anthropic/v1/messages` (stream + non-stream, tools, tool_use blocks) |
 
-#### Служебное
+#### Operational
 
-| Method | Path | Заметка |
+| Method | Path | Notes |
 |---|---|---|
-| GET | `/health` | liveness без auth |
-| GET | `/ready` | readiness: проверяет наличие хотя бы одного валидного ключа |
-| GET | `/metrics` | prometheus text format (опционально, через `FREELLAMA_METRICS=on`) |
+| GET | `/health` | liveness, no auth |
+| GET | `/ready` | readiness: at least one valid key must exist |
+| GET | `/metrics` | Prometheus text format (optional, enabled via `FREELLAMA_METRICS=on`) |
 
 ### 5.2. `freellama/server/app.py`
 
@@ -565,9 +567,9 @@ def register(app: FastAPI) -> None:
 
 ---
 
-## 6. Translators (canonical-формат)
+## 6. Translators (canonical format)
 
-### 6.1. `freellama/core/types.py` — canonical-модели
+### 6.1. `freellama/core/types.py` — canonical models
 
 ```python
 #!/usr/bin/env python3
@@ -580,10 +582,10 @@ from pydantic import BaseModel, Field
 
 class ChatMessage(BaseModel):
     role: Literal["system", "user", "assistant", "tool"]
-    content: str | list[dict]                        # list для multimodal-blocks
+    content: str | list[dict]                        # list for multimodal blocks
     name: str | None = None
-    tool_calls: list[dict] | None = None             # для assistant-сообщений с tool_use
-    tool_call_id: str | None = None                  # для role=tool
+    tool_calls: list[dict] | None = None             # for assistant messages with tool_use
+    tool_call_id: str | None = None                  # for role=tool
 
 
 class ToolDef(BaseModel):
@@ -606,7 +608,7 @@ class ChatRequest(BaseModel):
 
 
 class ChatResponseChunk(BaseModel):
-    """Один streaming-chunk. Не-streaming — единичный chunk с finish_reason."""
+    """One streaming chunk. Non-streaming = a single chunk with finish_reason."""
     request_id: str
     model: str
     role: Literal["assistant"] = "assistant"
@@ -627,7 +629,7 @@ class EmbeddingResponse(BaseModel):
     usage: dict | None = None
 ```
 
-### 6.2. Пример translator'а: Ollama → canonical
+### 6.2. Example translator: Ollama → canonical
 
 ```python
 # freellama/translators/ollama_to_canonical.py
@@ -688,7 +690,7 @@ def _translate_format(fmt) -> dict | None:
     return None
 ```
 
-### 6.3. Пример: canonical → Ollama NDJSON stream
+### 6.3. Example: canonical → Ollama NDJSON stream
 
 ```python
 # freellama/translators/canonical_to_ollama.py
@@ -728,19 +730,19 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 ```
 
-### 6.4. Anthropic-translator: главные нюансы
+### 6.4. Anthropic translator: key nuances
 
-Anthropic API использует:
-- `system` как top-level string (не в messages).
-- `tool_use` / `tool_result` блоки в `content` массиве (а не `tool_calls`).
+The Anthropic API uses:
+- `system` as a top-level string (not inside `messages`).
+- `tool_use` / `tool_result` blocks inside the `content` array (instead of `tool_calls`).
 - Stream events: `message_start`, `content_block_start`, `content_block_delta`,
   `content_block_stop`, `message_delta`, `message_stop`.
 
-Translator должен:
-- На входе вытащить `system` в `messages[0]` с `role=system`.
-- `content` blocks разобрать на text + tool_use → `tool_calls`.
-- На выходе сериализовать обратно: text-блок и tool_use-блок раздельно,
-  испускать SSE-события поверх chunks.
+The translator must:
+- On the way in, lift `system` into `messages[0]` with `role=system`.
+- Split `content` blocks into text + tool_use → `tool_calls`.
+- On the way out, serialize back: text block and tool_use block separately,
+  emit SSE events on top of chunks.
 
 ### 6.5. Stream framing
 
@@ -752,7 +754,7 @@ def ndjson_chunk(payload: dict) -> bytes:
 
 
 def sse_event(event: str | None, data: dict | str) -> bytes:
-    """OpenAI-style SSE: 'data: <json>\n\n' либо событие 'event: X\ndata: Y\n\n'."""
+    """OpenAI-style SSE: 'data: <json>\n\n' or 'event: X\ndata: Y\n\n'."""
     body = json.dumps(data) if isinstance(data, dict) else data
     if event:
         return f"event: {event}\ndata: {body}\n\n".encode("utf-8")
@@ -821,21 +823,23 @@ class BaseProvider(abc.ABC):
         return capability in {"chat", "stream"}
 ```
 
-### 7.2. Capability-матрица (целевая для v1.0)
+### 7.2. Capability matrix (v1.0 target)
 
-| Провайдер | chat | stream | tools | embed | vision | json-mode |
+| Provider | chat | stream | tools | embed | vision | json-mode |
 |---|---|---|---|---|---|---|
 | OpenRouter | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Groq | ✓ | ✓ | ✓ | — | — | ✓ |
-| NVIDIA NIM | ✓ | ✓ | ✓ (часть моделей) | ✓ | ✓ | ✓ |
-| HuggingFace Router | ✓ | ✓ | ✓ (часть) | ✓ | — | частично |
+| NVIDIA NIM | ✓ | ✓ | ✓ (some models) | ✓ | ✓ | ✓ |
+| HuggingFace Router | ✓ | ✓ | ✓ (some) | ✓ | — | partial |
 | Cerebras | ✓ | ✓ | ✓ | — | — | ✓ |
-| Cloudflare WAI | ✓ | ✓ | — | ✓ (отдельные модели) | — | частично |
-| Ollama (backend) | ✓ | ✓ | ✓ (если модель умеет) | ✓ | ✓ (llava etc) | через `format: json` |
+| Cloudflare WAI | ✓ | ✓ | — | ✓ (select models) | — | partial |
+| Ollama (backend) | ✓ | ✓ | ✓ (if the model supports it) | ✓ | ✓ (llava etc) | via `format: json` |
 
-«—» — провайдер не поддерживает; роутер `core/router.py` пропускает таких при выборе chain'а для соответствующего запроса.
+"—" means the provider does not support the capability; the router in
+`core/router.py` skips such providers when assembling the chain for the
+matching request type.
 
-### 7.3. Пример провайдера: `freellama/providers/openrouter.py`
+### 7.3. Example provider: `freellama/providers/openrouter.py`
 
 ```python
 #!/usr/bin/env python3
@@ -1007,7 +1011,7 @@ def build_providers(http: httpx.AsyncClient) -> dict[str, BaseProvider]:
 
 ## 8. Core router / failover / cooldown / multi-key
 
-### 8.1. Каноническая таксономия ошибок
+### 8.1. Canonical error taxonomy
 
 ```python
 # freellama/core/errors.py
@@ -1016,13 +1020,13 @@ from enum import Enum
 
 
 class ErrorClass(str, Enum):
-    AUTH = "auth"                       # 401 → drop key до конца процесса
-    RATE_LIMIT = "rate_limit"           # 429 → cooldown N секунд
-    QUOTA_EXHAUSTED = "quota_exhausted" # дневной/месячный лимит → skip provider до полуночи
+    AUTH = "auth"                       # 401 → drop key for the rest of this process
+    RATE_LIMIT = "rate_limit"           # 429 → cooldown N seconds
+    QUOTA_EXHAUSTED = "quota_exhausted" # daily/monthly cap → skip provider until midnight
     MODEL_NOT_FOUND = "model_not_found" # next provider
-    UPSTREAM_5XX = "upstream_5xx"       # next pair, без cooldown
+    UPSTREAM_5XX = "upstream_5xx"       # next pair, no cooldown
     TIMEOUT = "timeout"                 # next pair
-    TRANSPORT = "transport"             # сеть упала, next pair
+    TRANSPORT = "transport"             # network went down, next pair
     UNKNOWN = "unknown"                 # next pair, log WARNING
 
 
@@ -1046,15 +1050,15 @@ from dataclasses import dataclass, field
 # Local imports
 from freellama.core.errors import ErrorClass
 
-# Cooldown TTL по классу ошибки (секунды)
+# Cooldown TTL by error class (seconds)
 COOLDOWN_TTL = {
     ErrorClass.RATE_LIMIT: 60,
-    ErrorClass.QUOTA_EXHAUSTED: 3600,   # часовой откат, дневной лимит обычно сбрасывается за ночь
+    ErrorClass.QUOTA_EXHAUSTED: 3600,   # an hour back-off; daily caps normally reset overnight
     ErrorClass.UPSTREAM_5XX: 30,
     ErrorClass.TIMEOUT: 30,
     ErrorClass.TRANSPORT: 30,
-    ErrorClass.AUTH: 10 ** 12,          # фактически навсегда; ключ выкидываем
-    ErrorClass.MODEL_NOT_FOUND: 0,      # не коолдаунимся — это per-model, не per-key
+    ErrorClass.AUTH: 10 ** 12,          # effectively forever; key is dropped
+    ErrorClass.MODEL_NOT_FOUND: 0,      # no cooldown — this is per-model, not per-key
     ErrorClass.UNKNOWN: 30,
 }
 
@@ -1104,7 +1108,7 @@ ENV_PREFIX = {
     "huggingface":     "HUGGINGFACE_API_KEY",
     "cerebras":        "CEREBRAS_API_KEY",
     "cloudflare_wai":  "CLOUDFLARE_WAI_API_KEY",
-    "ollama_backend":  "OLLAMA_BACKEND_TOKEN",   # обычно пусто; OllamaBackend пропускает auth
+    "ollama_backend":  "OLLAMA_BACKEND_TOKEN",   # usually empty; OllamaBackend skips auth
 }
 
 KEY_SUFFIX_PATTERN = re.compile(r"^[A-Z_]+(_(\d+))?$")
@@ -1161,7 +1165,7 @@ from pathlib import Path
 
 @dataclass
 class HealthTracker:
-    """Скользящее окно success/fail на пару (provider, key). Persists to JSON."""
+    """Rolling success/fail window per (provider, key). Persists to JSON."""
 
     window_size: int
     storage_path: Path
@@ -1191,7 +1195,7 @@ class HealthTracker:
     def score(self, provider: str, key: str) -> float:
         bucket = self.samples.get((provider, key))
         if not bucket:
-            return 0.5                              # нейтрально для новых пар
+            return 0.5                              # neutral for fresh pairs
         return sum(bucket) / len(bucket)
 
     def flush(self) -> None:
@@ -1273,7 +1277,7 @@ async def dispatch_chat(
             )
             last_error = err
             if err.error_class == ErrorClass.MODEL_NOT_FOUND:
-                continue                            # сразу next pair с другой моделью
+                continue                            # immediately try the next pair with a different model
             continue
         except Exception as exc:
             err = CanonicalError(ErrorClass.UNKNOWN, None, f"{type(exc).__name__}: {exc}")
@@ -1307,15 +1311,16 @@ def build_candidate_chain(
 
 ## 9. Model catalog / aliases / resolver
 
-### 9.1. Имена моделей — три формы
+### 9.1. Model names — three forms
 
-1. **Pass-through provider-ID** — `openrouter/qwen/qwen3-coder:free`,
-   `groq/llama-3.3-70b-versatile`. Префикс провайдера — single source of
-   truth; работает однозначно.
-2. **Ollama-стиль короткое имя** — `llama3`, `qwen2.5:7b`, `mistral`.
-   Резолвится в curated mapping → конкретная free-модель.
+1. **Pass-through provider ID** — `openrouter/qwen/qwen3-coder:free`,
+   `groq/llama-3.3-70b-versatile`. The provider prefix is the single
+   source of truth; resolution is unambiguous.
+2. **Ollama-style short name** — `llama3`, `qwen2.5:7b`, `mistral`.
+   Resolved via a curated mapping to a specific free model.
 3. **Virtual alias** — `free`, `fast`, `quality`, `coding`, `vision`,
-   `embed`. Резолвится динамически по health-score и capability matrix.
+   `embed`. Resolved dynamically based on health score and the
+   capability matrix.
 
 ### 9.2. `freellama/core/aliases.py`
 
@@ -1456,10 +1461,10 @@ def resolve_model_name(
                     yield (provider_name, model["id"])
 ```
 
-### 9.4. `/api/tags` ответ
+### 9.4. `/api/tags` response
 
 ```python
-# Сборка ответа для Ollama /api/tags
+# Build the response for Ollama /api/tags
 def build_tags_response(providers: dict[str, BaseProvider]) -> dict:
     models: list[dict] = []
     for provider_name, provider in providers.items():
@@ -1496,24 +1501,24 @@ def build_tags_response(providers: dict[str, BaseProvider]) -> dict:
 
 ## 10. CLI
 
-### 10.1. Команды
+### 10.1. Commands
 
-| Команда | Назначение |
+| Command | Purpose |
 |---|---|
-| `freellama init` | интерактивный wizard: спрашивает ключи, пишет `~/.freellama/.env` |
-| `freellama serve` | запускает FastAPI app (uvicorn в проде, dev-reload через флаг) |
-| `freellama keys` | какие ключи распознаны / cooling / health-score |
-| `freellama list [--provider X] [--alias Y]` | список доступных моделей |
-| `freellama doctor [--claude / --openclaw]` | pre-flight: ключи, порт, `/etc/hosts`, агент-специфика |
-| `freellama audit-models` | live-probe каждой модели каждым ключом, обновляет catalog + health |
-| `freellama bench [--provider X]` | p50/p95/tok-s по провайдеру |
-| `freellama run claude / openclaw / codex / gemini` | env-инжект + exec CLI агента |
-| `freellama bind aider / continue / cursor / lobechat` | пишет постоянный конфиг агента |
-| `freellama migrate-ollama` | переносит локальную Ollama с 11434 на 11435, прописывает её как backend |
-| `freellama telemetry [on/off/status]` | управляет opt-in beacon'ом |
-| `freellama dashboard` | TUI на `rich` — token counter, провайдер health, rotation-log |
-| `freellama-watcher [--interval N] [--once] [--status]` | отдельный бинарь, daemon |
-| `freellama version` | версия |
+| `freellama init` | interactive wizard: asks for keys, writes `~/.freellama/.env` |
+| `freellama serve` | launches the FastAPI app (uvicorn in prod, dev-reload via flag) |
+| `freellama keys` | which keys are recognised / cooling / health-score |
+| `freellama list [--provider X] [--alias Y]` | list of available models |
+| `freellama doctor [--claude / --openclaw]` | pre-flight: keys, port, `/etc/hosts`, agent specifics |
+| `freellama audit-models` | live-probes every model with every key, updates catalog + health |
+| `freellama bench [--provider X]` | p50/p95/tok-s per provider |
+| `freellama run claude / openclaw / codex / gemini` | env-inject + exec the agent CLI |
+| `freellama bind aider / continue / cursor / lobechat` | writes a permanent agent config |
+| `freellama migrate-ollama` | moves the local Ollama from 11434 to 11435, registers it as a backend |
+| `freellama telemetry [on/off/status]` | controls the opt-in beacon |
+| `freellama dashboard` | TUI on `rich` — token counter, provider health, rotation log |
+| `freellama-watcher [--interval N] [--once] [--status]` | separate binary, daemon |
+| `freellama version` | version |
 
 ### 10.2. `freellama/cli/main.py`
 
@@ -1570,7 +1575,7 @@ if __name__ == "__main__":
     main()
 ```
 
-### 10.3. Каждая `cmd_*.py` следует паттерну
+### 10.3. Every `cmd_*.py` follows the same pattern
 
 ```python
 # freellama/cli/cmd_serve.py
@@ -1735,16 +1740,16 @@ class OpenClawIntegration(BaseIntegration):
         tmp.replace(OPENCLAW_CONFIG_PATH)
 ```
 
-### 11.4. Остальные агенты — таблица
+### 11.4. Other agents — table
 
-| Агент | Bind-target | Wire-protocol |
+| Agent | Bind target | Wire protocol |
 |---|---|---|
 | `aider` | `~/.aider.conf.yml` | OpenAI |
 | `continue` | `~/.continue/config.yaml` | OpenAI |
-| `cursor` | предлагает env-вариант; Cursor читает `OPENAI_API_BASE` через workspace settings | OpenAI |
-| `lobechat` | docker-compose snippet с переменной `OPENAI_PROXY_URL` | OpenAI |
-| `codex` | `~/.codex/config.toml` | OpenAI (Responses API — наша точка `/v1/responses` или `/v1/chat/completions`) |
-| `gemini` | `~/.gemini/settings.json` с `apiEndpoint` | Google Gemini API — пишем translator в M3 |
+| `cursor` | suggests an env variant; Cursor reads `OPENAI_API_BASE` via workspace settings | OpenAI |
+| `lobechat` | docker-compose snippet with the `OPENAI_PROXY_URL` variable | OpenAI |
+| `codex` | `~/.codex/config.toml` | OpenAI (Responses API — our `/v1/responses` endpoint or `/v1/chat/completions`) |
+| `gemini` | `~/.gemini/settings.json` with `apiEndpoint` | Google Gemini API — translator added in M3 |
 
 ### 11.5. `freellama/cli/cmd_run.py`
 
@@ -1903,7 +1908,7 @@ if __name__ == "__main__":
 
 ## 13. TUI dashboard (`freellama dashboard`)
 
-`rich.Live` рендерит четыре панели:
+`rich.Live` renders four panels:
 
 ```
 ┌── freellama 1.0.0 ──────────────────────────────────────────┐
@@ -1921,13 +1926,14 @@ if __name__ == "__main__":
 └─────────────────────────────────────────────────────────────┘
 ```
 
-Источник данных — `~/.freellama/events.jsonl` (тейлится) + `health.json` (читается каждые 2 с).
+Data source — `~/.freellama/events.jsonl` (tailed) plus `health.json`
+(re-read every 2 s).
 
 ---
 
 ## 14. Logging
 
-Соответствует `~/.claude/rules/python.md`:
+Conforms to `~/.claude/rules/python.md`:
 
 ```python
 # freellama/logging_setup.py
@@ -1951,7 +1957,7 @@ def setup_logging(level: str = "INFO") -> None:
         logging.getLogger(noisy).propagate = True
 ```
 
-Пример строк:
+Sample log lines:
 
 ```
 2026-05-18 14:22:11.402 [INFO]: (freellama.server.middleware) 10.0.0.4 POST /api/chat: 200 (1.83s) [req=ab12cd34ef56]
@@ -1961,33 +1967,33 @@ def setup_logging(level: str = "INFO") -> None:
 
 ---
 
-## 15. Тесты + CI
+## 15. Tests + CI
 
-### 15.1. Покрытие unit-тестов (обязательное для v1.0)
+### 15.1. Required unit-test coverage for v1.0
 
-- `test_keys_parsing.py` — `collect_keys_with_prefix` для `<P>`, `<P>_2`, `<P>_3`,
-  обработка пустых значений, нумерация дырявая (`<P>`, `<P>_3`), не-числовые суффиксы игнорируются.
-- `test_cooldown.py` — `mark`/`is_cooling`/expiration по monotonic clock, AUTH = бесконечно, MODEL_NOT_FOUND = 0.
-- `test_health.py` — окно W=50, persist + reload round-trip, новые пары → 0.5.
-- `test_model_resolver.py` — все три формы (alias / Ollama-short / pass-through), включая ambiguous case.
-- `test_aliases.py` — `coding` отфильтровывает не-coding модели; `vision` требует capability=`vision`.
-- `test_translator_ollama.py` — round-trip Ollama → canonical → Ollama сохраняет содержимое.
-- `test_translator_openai.py` — round-trip OpenAI → canonical → OpenAI; tool_calls сохраняются.
-- `test_translator_anthropic.py` — `system` ↔ `messages[0]`; tool_use blocks ↔ tool_calls; streaming events порядок.
-- `test_stream_framing.py` — NDJSON одна строка ↔ один `dict`; SSE-event/data разделители корректны.
-- `test_router_failover.py` — все scenarii: одна пара успех; первая 429 → вторая успех; все 429 → exception; AUTH-key drop'ается на остальные запросы.
+- `test_keys_parsing.py` — `collect_keys_with_prefix` for `<P>`, `<P>_2`, `<P>_3`,
+  empty values, gappy numbering (`<P>`, `<P>_3`), non-numeric suffixes are ignored.
+- `test_cooldown.py` — `mark`/`is_cooling`/expiration on a monotonic clock, AUTH = forever, MODEL_NOT_FOUND = 0.
+- `test_health.py` — window W=50, persist + reload round-trip, new pairs → 0.5.
+- `test_model_resolver.py` — all three forms (alias / Ollama-short / pass-through), including ambiguous case.
+- `test_aliases.py` — `coding` filters out non-coding models; `vision` requires capability `vision`.
+- `test_translator_ollama.py` — round-trip Ollama → canonical → Ollama preserves the content.
+- `test_translator_openai.py` — round-trip OpenAI → canonical → OpenAI; tool_calls preserved.
+- `test_translator_anthropic.py` — `system` ↔ `messages[0]`; tool_use blocks ↔ tool_calls; streaming events ordered.
+- `test_stream_framing.py` — NDJSON one line ↔ one `dict`; SSE event/data separators correct.
+- `test_router_failover.py` — every scenario: one pair succeeds; first 429 → second succeeds; all 429 → exception; AUTH-key dropped from remaining requests.
 
-### 15.2. Integration тесты — FastAPI `TestClient` + `pytest-httpx`
+### 15.2. Integration tests — FastAPI `TestClient` + `pytest-httpx`
 
-- Маршруты `/api/chat` (stream + non-stream), `/v1/chat/completions`, `/anthropic/v1/messages`.
-- Mock каждого upstream через `httpx_mock` — реальные сетевые запросы не делаются.
-- Каждый тест дёргает один endpoint с одним fixture'ным provider-ответом и проверяет: status code, headers (`X-Freellama-Request-Id`), shape ответа.
+- Routes `/api/chat` (stream + non-stream), `/v1/chat/completions`, `/anthropic/v1/messages`.
+- Mock each upstream via `httpx_mock` — no real network requests.
+- Each test hits one endpoint with one fixture provider response and asserts: status code, headers (`X-Freellama-Request-Id`), response shape.
 
-### 15.3. e2e тесты (opt-in, `pytest -m e2e` + `FREELLAMA_E2E=1`)
+### 15.3. e2e tests (opt-in, `pytest -m e2e` + `FREELLAMA_E2E=1`)
 
-- `test_claude_code_launch.py` — поднимает `freellama serve` в фоне, выставляет реальные ключи, `freellama run claude --print "hello"` → проверяет, что вернулся непустой текст.
-- `test_openclaw_launch.py` — то же для OpenClaw.
-- `test_openwebui_compat.py` — `docker-compose up` с Open WebUI, который ходит на наш `:11434`, скрипт постит сообщение, читает ответ.
+- `test_claude_code_launch.py` — spins up `freellama serve` in the background, supplies real keys, runs `freellama run claude --print "hello"` → asserts that a non-empty reply was produced.
+- `test_openclaw_launch.py` — same idea for OpenClaw.
+- `test_openwebui_compat.py` — `docker-compose up` with Open WebUI pointed at our `:11434`; a script posts a message and reads back the reply.
 
 ### 15.4. `.github/workflows/ci.yml`
 
@@ -2038,7 +2044,7 @@ CMD ["freellama", "serve"]
 
 ### 16.2. `docker-compose.yml`
 
-Конвенция prefix `frl_` (5 букв) per `~/.claude/rules/docker.md`.
+Five-letter `frl_` prefix convention per `~/.claude/rules/docker.md`.
 
 ```yaml
 services:
@@ -2174,7 +2180,7 @@ markers = ["e2e: real provider keys + real agent install required"]
 
 `docker pull ghcr.io/<owner>/freellama:latest`
 
-Многоархитектурная сборка через `docker buildx` (amd64 + arm64) в release workflow.
+Multi-architecture build via `docker buildx` (amd64 + arm64) in the release workflow.
 
 ### 17.3. `install.sh` (one-liner)
 
@@ -2201,20 +2207,21 @@ echo "Installed. Run: freellama init"
 
 ## 18. Telemetry (opt-in)
 
-Default: **off**. Включается `freellama telemetry on` либо `FREELLAMA_TELEMETRY=on`.
+Default: **off**. Enabled by `freellama telemetry on` or
+`FREELLAMA_TELEMETRY=on`.
 
-Что отправляется, когда включено:
-- install_uuid (генерится один раз)
+What is sent when it is on:
+- install_uuid (generated once)
 - freellama version
 - OS / python version
-- counters: requests_total, tokens_total, providers_used (имена без ключей)
+- counters: requests_total, tokens_total, providers_used (names without keys)
 - uptime_hours
 
-Чего нет **никогда**:
-- prompts, completions, model IDs request-уровня, hostnames, IPs, API ключи.
+What is **never** sent:
+- prompts, completions, request-level model IDs, hostnames, IPs, API keys.
 
-Endpoint: `https://t.freellama.dev/v1/beacon` (заглушка, реализуется опционально).
-Baner на первом запуске:
+Endpoint: `https://t.freellama.dev/v1/beacon` (stub, implemented
+optionally). Banner shown on the first run:
 
 ```
 Telemetry is OFF by default. If you'd like to help, enable it with:
@@ -2225,77 +2232,79 @@ Telemetry is OFF by default. If you'd like to help, enable it with:
 
 ## 19. Security
 
-- **`0.0.0.0` по умолчанию**: при старте `freellama serve` если `host == "0.0.0.0"` И `FREELLAMA_AUTH_TOKEN` не задан, печатается обязательный баннер:
+- **`0.0.0.0` by default**: at `freellama serve` startup, if `host == "0.0.0.0"` AND `FREELLAMA_AUTH_TOKEN` is unset, the mandatory banner is printed:
   ```
   ⚠  freellama is listening on 0.0.0.0:11434 without auth.
      Anyone on your LAN can use your provider keys and exhaust your free quotas.
      Recommended:  export FREELLAMA_AUTH_TOKEN=$(openssl rand -hex 16)
      Or bind to localhost only: --host 127.0.0.1
   ```
-- **Auth token**: shared-secret через `Authorization: Bearer <token>`. Применяется ко всем `/api/* /v1/* /anthropic/v1/*`. `/health /ready /metrics /docs` всегда открыты.
-- **CORS**: `*` по умолчанию — для совместимости с браузерными WebUI; задокументировать `FREELLAMA_CORS_ORIGINS` для override.
-- **Ключи в логах**: при логировании никогда не печатать ключ целиком — только `…f3a2` (последние 4 символа).
-- **`/etc/hosts`-проверка в doctor**: если кто-то намудрил с `api.openai.com` / `openrouter.ai` в hosts-файле, doctor об этом громко сообщит.
-- **`gitleaks.toml`** в репо — pre-commit hook проверяет, что `OPENROUTER_API_KEY=` в коммите имеет значение из аллоулиста (stub-token / документация).
+- **Auth token**: shared-secret via `Authorization: Bearer <token>`. Enforced on every `/api/* /v1/* /anthropic/v1/*` route. `/health /ready /metrics /docs` are always open.
+- **CORS**: `*` by default — for compatibility with browser WebUIs; documented `FREELLAMA_CORS_ORIGINS` for override.
+- **Keys in logs**: full keys are never logged — only `…f3a2` (last 4 characters).
+- **`/etc/hosts` check in doctor**: if anyone has rewritten `api.openai.com` / `openrouter.ai` in the hosts file, `doctor` will report it loudly.
+- **`gitleaks.toml`** in the repo — pre-commit hook checks that any `OPENROUTER_API_KEY=` in a commit has a value from the allowlist (stub-token / documentation).
 
 ---
 
 ## 20. Trademarks / license
 
-- **License**: MIT — простая, безпроблемная для библиотек / CLI.
-- **«Ollama» — товарный знак Ollama Inc.** Использование в README/описании **в пределах** «совместим с Ollama API» / «drop-in replacement» — fair-use, не нарушение. Не использовать в имени организации/пакета/домена/логотипа. У нас имя `freellama` — производное, не идентичное.
-- **«Llama» — товарный знак Meta Platforms.** В нашем имени присутствует. Риск низкий (десятки FOSS-проектов с llama-префиксом существуют — `llama.cpp`, `llamafile`, `llama-index`, `ollama`, никто не получал C&D). На всякий случай: в README указать «not affiliated with Meta or Ollama Inc.» в footer'е.
-- **«Claude», «OpenAI», «Anthropic», «Groq», «NVIDIA», «HuggingFace», «Cerebras», «Cloudflare»** — товарные знаки соответствующих компаний. Используются исключительно для описания совместимости.
+- **License**: MIT — simple, hassle-free for libraries / CLIs.
+- **"Ollama" is a trademark of Ollama Inc.** Use in the README/description **within** "compatible with the Ollama API" / "drop-in replacement" is fair use, not infringement. Do not use the name as the organization/package/domain/logo name. Our name `freellama` is derivative, not identical.
+- **"Llama" is a trademark of Meta Platforms.** It appears inside our name. The risk is low (dozens of FOSS projects use the llama prefix — `llama.cpp`, `llamafile`, `llama-index`, `ollama` — without anyone receiving a C&D). To be safe: the README states "not affiliated with Meta or Ollama Inc." in the footer.
+- **"Claude", "OpenAI", "Anthropic", "Groq", "NVIDIA", "HuggingFace", "Cerebras", "Cloudflare"** are trademarks of the respective companies. Used solely to describe compatibility.
 
 ---
 
 ## 21. Suggested implementation order
 
-Поскольку «делать всё сразу» = пять PR на пять недель, предлагаю **порядок** разработки (не gating-фазы, а sequence для одного разработчика).
+Because "do everything at once" equals five PRs across five weeks, we
+propose the following **order** of development (not gating phases, but a
+sequence for a single developer).
 
-| Неделя | Артефакт | Definition of Done |
+| Week | Artifact | Definition of Done |
 |---|---|---|
-| 1 | M0 skeleton | `pip install -e .` работает; `freellama --help` отвечает; CI зелёный (без тестов внутри). |
-| 2 | M1 первый провайдер + Ollama-протокол | `freellama serve` поднимается; OpenRouter chat streaming через `/api/chat` работает; Open WebUI видит наш каталог. |
-| 3 | M2.1 остальные 6 провайдеров | все 7 провайдеров грузятся; `freellama keys`/`list` показывают каталог; `bench` гоняет. |
-| 4 | M2.2 OpenAI-протокол + multi-key + failover | `/v1/chat/completions` работает; `OPENROUTER_API_KEY_2/3` парсятся и ротируются; failover между провайдерами проверен e2e. |
-| 5 | M3 Anthropic + Claude Code / OpenClaw | `freellama run claude` запускает сессию; `freellama run openclaw` запускает gateway. |
-| 6 | M4.1 embed + vision + watcher | `/api/embed` работает; `freellama-watcher` daemon стабилен. |
-| 7 | M4.2 telemetry + dashboard + docs | `freellama telemetry`, `freellama dashboard`; `docs/` заполнена. |
+| 1 | M0 skeleton | `pip install -e .` works; `freellama --help` responds; CI is green (no tests yet). |
+| 2 | M1 first provider + Ollama protocol | `freellama serve` starts; OpenRouter chat streaming through `/api/chat` works; Open WebUI can see our catalog. |
+| 3 | M2.1 the remaining six providers | all seven providers load; `freellama keys`/`list` shows the catalog; `bench` runs. |
+| 4 | M2.2 OpenAI protocol + multi-key + failover | `/v1/chat/completions` works; `OPENROUTER_API_KEY_2/3` parsed and rotated; failover between providers verified end-to-end. |
+| 5 | M3 Anthropic + Claude Code / OpenClaw | `freellama run claude` opens a session; `freellama run openclaw` starts the gateway. |
+| 6 | M4.1 embed + vision + watcher | `/api/embed` works; `freellama-watcher` daemon is stable. |
+| 7 | M4.2 telemetry + dashboard + docs | `freellama telemetry`, `freellama dashboard`; `docs/` filled in. |
 | 8 | Release v1.0.0 | PyPI + GHCR multi-arch image + README + changelog + tag. |
 
 ---
 
-## 22. Definition of Done для v1.0.0
+## 22. Definition of Done for v1.0.0
 
-- [ ] 7 провайдеров работают (chat + stream); ≥ 5 поддерживают tools; ≥ 3 — embed; ≥ 2 — vision.
-- [ ] 3 протокола: Ollama `/api/*`, OpenAI `/v1/*`, Anthropic `/anthropic/v1/*` — все streaming.
-- [ ] Multi-key rotation: подтверждена e2e тестами с минимум 2 ключами на провайдер.
-- [ ] Failover: соответствует таксономии ошибок из §8.1.
-- [ ] CLI: 13 команд из §10.1.
+- [ ] 7 providers work (chat + stream); ≥ 5 support tools; ≥ 3 support embed; ≥ 2 support vision.
+- [ ] 3 protocols: Ollama `/api/*`, OpenAI `/v1/*`, Anthropic `/anthropic/v1/*` — all streaming.
+- [ ] Multi-key rotation: verified e2e with at least 2 keys per provider.
+- [ ] Failover: matches the error taxonomy in §8.1.
+- [ ] CLI: the 13 commands from §10.1.
 - [ ] Agent runners: 4 (`claude`, `openclaw`, `codex`, `gemini`).
 - [ ] Agent binders: 4 (`aider`, `continue`, `cursor`, `lobechat`).
 - [ ] Watcher: daemon, `--once`, `--status`, atomic state file.
-- [ ] TUI dashboard: live tail событий, провайдер-health bars, key-status.
-- [ ] Логи: формат `~/.claude/rules/python.md`; uvicorn-логи унифицированы.
-- [ ] Docker image: amd64+arm64 в GHCR; `docker-compose.yml` для self-host.
-- [ ] Тесты: unit ≥ 90% coverage по `core/` и `translators/`; integration по 3 протоколам; e2e под флагом.
-- [ ] CI: матрица py3.11/3.12/3.13; ruff+mypy strict; pre-commit.
+- [ ] TUI dashboard: live event tail, provider-health bars, key-status.
+- [ ] Logs: format from `~/.claude/rules/python.md`; uvicorn logs unified.
+- [ ] Docker image: amd64+arm64 in GHCR; `docker-compose.yml` for self-hosting.
+- [ ] Tests: unit ≥ 90% coverage on `core/` and `translators/`; integration over all three protocols; e2e behind a flag.
+- [ ] CI: py3.11/3.12/3.13 matrix; ruff+mypy strict; pre-commit.
 - [ ] Docs: `docs/architecture.md`, `docs/providers.md`, `docs/agents.md`, `docs/security.md`, `docs/api/*.md`.
-- [ ] README с install/quickstart/provider-table.
-- [ ] CHANGELOG в формате Keep-a-Changelog.
+- [ ] README with install/quickstart/provider table.
+- [ ] CHANGELOG in Keep-a-Changelog format.
 - [ ] LICENSE MIT.
-- [ ] Telemetry — opt-in, default OFF, баннер на первом запуске.
-- [ ] Security баннер при `0.0.0.0` без auth-token.
+- [ ] Telemetry — opt-in, default OFF, banner on first run.
+- [ ] Security banner when `0.0.0.0` is used without an auth token.
 
 ---
 
-## 23. Open questions (резервный список — решить до M3)
+## 23. Open questions (reserve list — decide before M3)
 
-1. **`/v1/responses` (OpenAI Responses API)** — нужен ли translator на M3 (если хочется `freellama run codex` с native Responses-shape) или достаточно переводить codex-запросы в `/v1/chat/completions`?
-2. **Файлы / attachments** — поддерживать ли `multipart/form-data` для vision (загрузка изображений), или только base64-inline в content blocks?
-3. **Auto-migrate Ollama**: делать ли auto-migrate **при старте** `freellama serve` (с подтверждением) или только по явной команде `freellama migrate-ollama`?
-4. **TUI Dashboard как daemon** или только foreground? Можно ли запускать как background service?
-5. **Provider-specific config** — задавать ли appearance в .env (`OPENROUTER_BASE_URL=` для self-hosted OR) или фиксировать жёстко?
-6. **Healthcheck endpoint** — что считать «ready»? «есть хотя бы один валидный ключ» / «есть хотя бы один не-cooling провайдер» / «catalog загружен»? Каждый вариант — разное поведение `docker-compose depends_on healthchecks`.
-7. **Gemini-translator** — Google API меняется быстро; стоит ли в v1.0 закладываться на гарантированную поддержку или ставить «best-effort, версия pinned к 2026-Q2»?
+1. **`/v1/responses` (OpenAI Responses API)** — do we need a translator at M3 (if we want `freellama run codex` with its native Responses shape), or is converting codex requests into `/v1/chat/completions` enough?
+2. **Files / attachments** — do we support `multipart/form-data` for vision (image upload), or only base64-inline in content blocks?
+3. **Auto-migrate Ollama**: do we auto-migrate **at `freellama serve` startup** (with confirmation), or only on an explicit `freellama migrate-ollama` command?
+4. **TUI Dashboard as daemon** or only foreground? Can it be launched as a background service?
+5. **Provider-specific config** — should we expose tunables in `.env` (`OPENROUTER_BASE_URL=` for a self-hosted OR) or hard-pin them?
+6. **Healthcheck endpoint** — what counts as "ready"? "at least one valid key" / "at least one non-cooling provider" / "catalog loaded"? Each option implies a different behaviour for `docker-compose depends_on` healthchecks.
+7. **Gemini translator** — the Google API moves quickly; for v1.0 do we commit to guaranteed support or label it "best-effort, pinned to 2026-Q2"?
