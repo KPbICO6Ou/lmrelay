@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 # Local imports
 from freellama import __version__
 from freellama.core.aliases import ALIASES
+from freellama.core.catalog_index import CatalogIndex, get_catalog_index
 from freellama.core.router import dispatch_chat, dispatch_embed
 from freellama.translators.canonical_to_ollama import (
     aggregate_chat_response,
@@ -27,27 +28,23 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def build_tags_response(providers: dict) -> dict:
+def _build_tags_payload(index: CatalogIndex) -> dict:
     models: list[dict] = []
-    for provider_name, provider in providers.items():
-        for m in provider.list_models():
-            model_id = m.get("id", "")
-            if not model_id:
-                continue
-            ollama_name = f"{provider_name}/{model_id}"
-            models.append({
-                "name":        ollama_name,
-                "model":       ollama_name,
-                "size":        0,
-                "modified_at": "1970-01-01T00:00:00Z",
-                "digest":      "freellama:" + provider_name,
-                "details": {
-                    "format":             "remote",
-                    "family":             provider_name,
-                    "parameter_size":     str(m.get("context_length", "?")) + " ctx",
-                    "quantization_level": "n/a",
-                },
-            })
+    for provider_name, model_id, m in index.items:
+        ollama_name = f"{provider_name}/{model_id}"
+        models.append({
+            "name":        ollama_name,
+            "model":       ollama_name,
+            "size":        0,
+            "modified_at": "1970-01-01T00:00:00Z",
+            "digest":      "freellama:" + provider_name,
+            "details": {
+                "format":             "remote",
+                "family":             provider_name,
+                "parameter_size":     str(m.get("context_length", "?")) + " ctx",
+                "quantization_level": "n/a",
+            },
+        })
     for alias_name, _alias in ALIASES.items():
         models.append({
             "name":        alias_name,
@@ -65,6 +62,11 @@ def build_tags_response(providers: dict) -> dict:
     return {"models": models}
 
 
+def build_tags_response(providers: dict) -> dict:
+    """Public helper (kept for backwards compatibility with tests)."""
+    return _build_tags_payload(get_catalog_index(providers))
+
+
 @router.get("/version")
 async def version() -> dict:
     return {"version": f"freellama-{__version__}"}
@@ -72,7 +74,14 @@ async def version() -> dict:
 
 @router.get("/tags")
 async def tags(request: Request) -> dict:
-    return build_tags_response(request.app.state.providers)
+    state = request.app.state
+    index = get_catalog_index(state.providers)
+    cached = getattr(state, "ollama_tags_cache", None)
+    if cached is not None and cached[0] is index:
+        return cached[1]
+    payload = _build_tags_payload(index)
+    state.ollama_tags_cache = (index, payload)
+    return payload
 
 
 @router.post("/show")
@@ -80,22 +89,40 @@ async def show(request: Request) -> JSONResponse:
     body = await request.json()
     name = body.get("name") or body.get("model") or ""
     providers = request.app.state.providers
-    for provider_name, provider in providers.items():
-        for m in provider.list_models():
-            mid = m.get("id", "")
-            if f"{provider_name}/{mid}" == name or mid == name:
-                return JSONResponse({
-                    "license":   "see provider",
-                    "modelfile": f"FROM {name}",
-                    "parameters": "",
-                    "template":  "",
-                    "details": {
-                        "format":             "remote",
-                        "family":             provider_name,
-                        "parameter_size":     str(m.get("context_length", "?")) + " ctx",
-                        "quantization_level": "n/a",
-                    },
-                })
+    index = get_catalog_index(providers)
+    if "/" in name:
+        prov_name, _, mid = name.partition("/")
+        prov_models = index.by_provider.get(prov_name)
+        if prov_models is not None and mid in prov_models:
+            m = prov_models[mid]
+            return JSONResponse({
+                "license":   "see provider",
+                "modelfile": f"FROM {name}",
+                "parameters": "",
+                "template":  "",
+                "details": {
+                    "format":             "remote",
+                    "family":             prov_name,
+                    "parameter_size":     str(m.get("context_length", "?")) + " ctx",
+                    "quantization_level": "n/a",
+                },
+            })
+    matches = index.by_id.get(name)
+    if matches:
+        prov_name, mid = matches[0]
+        m = index.by_provider[prov_name][mid]
+        return JSONResponse({
+            "license":   "see provider",
+            "modelfile": f"FROM {name}",
+            "parameters": "",
+            "template":  "",
+            "details": {
+                "format":             "remote",
+                "family":             prov_name,
+                "parameter_size":     str(m.get("context_length", "?")) + " ctx",
+                "quantization_level": "n/a",
+            },
+        })
     if name in ALIASES:
         alias = ALIASES[name]
         return JSONResponse({

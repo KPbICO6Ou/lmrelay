@@ -69,20 +69,20 @@ def resolve_alias(
     providers: "dict[str, BaseProvider]",
 ) -> list[tuple[str, str]]:
     """Return [(provider_name, provider_model_id), ...] for an alias."""
+    from freellama.core.catalog_index import get_catalog_index
+
     alias = ALIASES.get(alias_name)
     if not alias:
         return []
+    index = get_catalog_index(providers)
+    keywords = alias.keyword_filter
     results: list[tuple[str, str]] = []
     for provider_name in alias.prefer_providers:
         provider = providers.get(provider_name)
         if not provider or not provider.supports(alias.capability):
             continue
-        for model in provider.list_models():
-            model_id = model.get("id", "")
-            if not model_id:
-                continue
-            lower = model_id.lower()
-            if alias.keyword_filter and not any(kw in lower for kw in alias.keyword_filter):
+        for model_id, lower in index.by_provider_lower.get(provider_name, ()):
+            if keywords and not any(kw in lower for kw in keywords):
                 continue
             results.append((provider_name, model_id))
     return results

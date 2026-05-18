@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 # Local imports
 from freellama.core.aliases import ALIASES, resolve_alias
+from freellama.core.catalog_index import get_catalog_index
 
 if TYPE_CHECKING:
     from freellama.providers.base import BaseProvider
@@ -38,26 +39,19 @@ def resolve_model_name(
         yield from resolve_alias(model_name, providers)
         return
 
+    index = get_catalog_index(providers)
+
     if "/" in model_name:
         head, _, rest = model_name.partition("/")
         if head in providers:
             yield (head, rest)
             return
-        for provider_name, provider in providers.items():
-            for model in provider.list_models():
-                if model.get("id") == model_name:
-                    yield (provider_name, model_name)
+        yield from index.by_id.get(model_name, ())
 
     short_candidates = OLLAMA_STYLE_MAP.get(model_name, [])
     for candidate in short_candidates:
-        for provider_name, provider in providers.items():
-            for model in provider.list_models():
-                mid = model.get("id", "")
-                if mid == candidate or mid.endswith("/" + candidate):
-                    yield (provider_name, mid)
+        yield from index.by_id.get(candidate, ())
+        yield from index.by_slash_tail.get(candidate, ())
 
     if "/" not in model_name and model_name not in ALIASES and not short_candidates:
-        for provider_name, provider in providers.items():
-            for model in provider.list_models():
-                if model.get("id") == model_name:
-                    yield (provider_name, model_name)
+        yield from index.by_id.get(model_name, ())
