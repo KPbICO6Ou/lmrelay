@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 # Local imports
 from freellama.core.aliases import ALIASES
+from freellama.core.catalog_index import get_catalog_index
 from freellama.core.router import dispatch_chat, dispatch_embed
 from freellama.translators.canonical_to_openai import (
     aggregate_chat_response,
@@ -25,21 +26,15 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-@router.get("/models")
-async def models(request: Request) -> dict:
-    providers = request.app.state.providers
+def _build_models_payload(index) -> dict:
     data: list[dict] = []
-    for provider_name, provider in providers.items():
-        for m in provider.list_models():
-            mid = m.get("id", "")
-            if not mid:
-                continue
-            data.append({
-                "id":       f"{provider_name}/{mid}",
-                "object":   "model",
-                "created":  0,
-                "owned_by": provider_name,
-            })
+    for provider_name, mid, _meta in index.items:
+        data.append({
+            "id":       f"{provider_name}/{mid}",
+            "object":   "model",
+            "created":  0,
+            "owned_by": provider_name,
+        })
     for alias_name in ALIASES:
         data.append({
             "id":       alias_name,
@@ -48,6 +43,18 @@ async def models(request: Request) -> dict:
             "owned_by": "freellama",
         })
     return {"object": "list", "data": data}
+
+
+@router.get("/models")
+async def models(request: Request) -> dict:
+    state = request.app.state
+    index = get_catalog_index(state.providers)
+    cached = getattr(state, "openai_models_cache", None)
+    if cached is not None and cached[0] is index:
+        return cached[1]
+    payload = _build_models_payload(index)
+    state.openai_models_cache = (index, payload)
+    return payload
 
 
 @router.post("/chat/completions")
