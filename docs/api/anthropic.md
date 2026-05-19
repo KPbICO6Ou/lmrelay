@@ -33,7 +33,7 @@ curl -N http://localhost:11434/anthropic/v1/messages \
 ## Claude Code
 
 ```sh
-freellama run claude
+lmrelay run claude
 ```
 
 Sets `ANTHROPIC_BASE_URL=<base>/anthropic` for the child process.

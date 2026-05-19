@@ -7,9 +7,9 @@ from pathlib import Path
 
 import httpx
 
-from freellama.core.provider_filter import ProviderFilter, build_provider_filter
-from freellama.providers.openrouter import OpenRouterProvider, classify_tier
-from freellama.providers.registry import build_providers, load_provider_filters
+from lmrelay.core.provider_filter import ProviderFilter, build_provider_filter
+from lmrelay.providers.openrouter import OpenRouterProvider, classify_tier
+from lmrelay.providers.registry import build_providers, load_provider_filters
 
 
 def write(path: Path, text: str) -> None:
@@ -137,8 +137,8 @@ def test_base_provider_filter_applied_in_list_models():
 
 def test_load_provider_filters_reads_toml(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("FREELLAMA_HOME", str(tmp_path / "home"))
-    write(tmp_path / "freellama.toml", """
+    monkeypatch.setenv("LMRELAY_HOME", str(tmp_path / "home"))
+    write(tmp_path / "lmrelay.toml", """
         [provider.openrouter]
         include_paid  = true
         include_extra = ["anthropic/*"]
@@ -160,8 +160,8 @@ def test_load_provider_filters_reads_toml(tmp_path, monkeypatch):
 
 def test_build_providers_applies_filters_from_toml(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("FREELLAMA_HOME", str(tmp_path / "home"))
-    write(tmp_path / "freellama.toml", """
+    monkeypatch.setenv("LMRELAY_HOME", str(tmp_path / "home"))
+    write(tmp_path / "lmrelay.toml", """
         [provider.openrouter]
         include_paid = true
     """)

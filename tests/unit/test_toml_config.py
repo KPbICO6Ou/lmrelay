@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""freellama.toml parsing + config build precedence."""
+"""lmrelay.toml parsing + config build precedence."""
 
 import textwrap
 from pathlib import Path
 
-from freellama.core.toml_config import (
+from lmrelay.core.toml_config import (
     extract_provider_field,
     extract_provider_keys,
     load_toml_data,
@@ -18,12 +18,12 @@ def write(path: Path, text: str) -> None:
 
 def test_load_toml_missing_returns_empty(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("FREELLAMA_HOME", str(tmp_path / "no-home"))
+    monkeypatch.setenv("LMRELAY_HOME", str(tmp_path / "no-home"))
     assert load_toml_data() == {}
 
 
 def test_extract_provider_keys_multi(tmp_path):
-    p = tmp_path / "freellama.toml"
+    p = tmp_path / "lmrelay.toml"
     write(p, """
         [provider.openrouter]
         [[provider.openrouter.keys]]
@@ -39,7 +39,7 @@ def test_extract_provider_keys_multi(tmp_path):
 
 
 def test_extract_provider_keys_empty_section(tmp_path):
-    p = tmp_path / "freellama.toml"
+    p = tmp_path / "lmrelay.toml"
     write(p, """
         [server]
         port = 11434
@@ -49,7 +49,7 @@ def test_extract_provider_keys_empty_section(tmp_path):
 
 
 def test_extract_provider_field(tmp_path):
-    p = tmp_path / "freellama.toml"
+    p = tmp_path / "lmrelay.toml"
     write(p, """
         [provider.cloudflare_wai]
         account_id = "abc-1"
@@ -65,12 +65,12 @@ def test_extract_provider_field(tmp_path):
 
 def test_load_config_reads_toml(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("FREELLAMA_HOME", str(tmp_path / "home"))
-    for var in ("FREELLAMA_HOST", "FREELLAMA_PORT", "FREELLAMA_LOG_LEVEL",
-                "FREELLAMA_TOKEN", "FREELLAMA_DISABLED_PROVIDERS",
-                "FREELLAMA_METRICS"):
+    monkeypatch.setenv("LMRELAY_HOME", str(tmp_path / "home"))
+    for var in ("LMRELAY_HOST", "LMRELAY_PORT", "LMRELAY_LOG_LEVEL",
+                "LMRELAY_TOKEN", "LMRELAY_DISABLED_PROVIDERS",
+                "LMRELAY_METRICS"):
         monkeypatch.delenv(var, raising=False)
-    write(tmp_path / "freellama.toml", """
+    write(tmp_path / "lmrelay.toml", """
         [server]
         host       = "127.0.0.1"
         port       = 9090
@@ -84,7 +84,7 @@ def test_load_config_reads_toml(tmp_path, monkeypatch):
         [metrics]
         enabled = true
     """)
-    from freellama.config import load_config
+    from lmrelay.config import load_config
     config = load_config()
     assert config.host == "127.0.0.1"
     assert config.port == 9090
@@ -94,18 +94,18 @@ def test_load_config_reads_toml(tmp_path, monkeypatch):
     assert config.metrics_enabled is True
     assert "groq" in config.disabled_providers
     assert "huggingface" in config.disabled_providers
-    assert config.toml_path == (tmp_path / "freellama.toml").resolve() or \
-           config.toml_path == tmp_path / "freellama.toml"
+    assert config.toml_path == (tmp_path / "lmrelay.toml").resolve() or \
+           config.toml_path == tmp_path / "lmrelay.toml"
 
 
 def test_env_overrides_toml(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("FREELLAMA_HOME", str(tmp_path / "home"))
-    write(tmp_path / "freellama.toml", """
+    monkeypatch.setenv("LMRELAY_HOME", str(tmp_path / "home"))
+    write(tmp_path / "lmrelay.toml", """
         [server]
         port = 9090
     """)
-    monkeypatch.setenv("FREELLAMA_PORT", "12345")
-    from freellama.config import load_config
+    monkeypatch.setenv("LMRELAY_PORT", "12345")
+    from lmrelay.config import load_config
     config = load_config()
     assert config.port == 12345

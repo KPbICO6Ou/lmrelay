@@ -23,7 +23,7 @@ models/
 .coverage
 coverage.xml
 htmlcov/
-.freellama/
+.lmrelay/
 .git/
 .github/
 tests/

@@ -3,13 +3,13 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "freellama"
+name = "lmrelay"
 dynamic = ["version"]
-description = "Drop-in Ollama server backed by free cloud LLM tiers."
+description = "Local LLM-aware balancer/gateway. Relays Ollama, OpenAI and Anthropic requests across multiple upstream providers with failover."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-authors = [{ name = "freellama contributors" }]
+authors = [{ name = "lmrelay contributors" }]
 keywords = [
   "ollama", "llm", "ai-gateway", "free-tier", "openrouter",
   "groq", "nvidia-nim", "cloudflare-workers-ai", "huggingface",
@@ -51,19 +51,19 @@ dev = [
 e2e = ["openai>=2", "anthropic>=0.40"]
 
 [project.scripts]
-freellama = "freellama.cli.main:main"
-freellama-watcher = "freellama.cli.watcher:main"
+lmrelay = "lmrelay.cli.main:main"
+lmrelay-watcher = "lmrelay.cli.watcher:main"
 
 [project.urls]
-Homepage = "https://github.com/freellama/freellama"
-Repository = "https://github.com/freellama/freellama"
-Issues = "https://github.com/freellama/freellama/issues"
+Homepage = "https://github.com/lmrelay/lmrelay"
+Repository = "https://github.com/lmrelay/lmrelay"
+Issues = "https://github.com/lmrelay/lmrelay/issues"
 
 [tool.hatch.version]
-path = "freellama/__init__.py"
+path = "lmrelay/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["freellama"]
+packages = ["lmrelay"]
 
 [tool.ruff]
 line-length = 100

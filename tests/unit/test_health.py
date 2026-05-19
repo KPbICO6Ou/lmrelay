@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """HealthTracker window + persistence."""
 
-from freellama.core.health import HealthTracker
+from lmrelay.core.health import HealthTracker
 
 
 def test_neutral_for_new_pair(tmp_path):

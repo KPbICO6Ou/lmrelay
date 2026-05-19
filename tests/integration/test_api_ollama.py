@@ -4,14 +4,14 @@
 
 import json
 
-from freellama.core.types import ChatResponseChunk
+from lmrelay.core.types import ChatResponseChunk
 
 
 def test_version(client):
     tc, _ = client
     response = tc.get("/api/version")
     assert response.status_code == 200
-    assert "freellama" in response.json()["version"]
+    assert "lmrelay" in response.json()["version"]
 
 
 def test_tags_includes_aliases(client):
@@ -94,4 +94,4 @@ def test_pull_is_stubbed_to_success(client):
 def test_request_id_header(client):
     tc, _ = client
     response = tc.get("/api/version")
-    assert response.headers.get("X-Freellama-Request-Id")
+    assert response.headers.get("X-LMRelay-Request-Id")

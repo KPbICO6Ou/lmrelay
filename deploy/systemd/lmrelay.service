@@ -1,0 +1,42 @@
+[Unit]
+Description=lmrelay gateway — drop-in Ollama server backed by free cloud LLM tiers
+Documentation=https://github.com/KPbICO6Ou/lmrelay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=lmrelay
+Group=lmrelay
+WorkingDirectory=/var/lib/lmrelay
+
+# Where lmrelay keeps health.json, catalog.json, watcher.json, events.jsonl.
+Environment=LMRELAY_HOME=/var/lib/lmrelay
+# Place your lmrelay.toml at /var/lib/lmrelay/lmrelay.toml.
+# Optional env file (overrides toml; useful for sensitive tokens):
+EnvironmentFile=-/etc/lmrelay/lmrelay.env
+
+ExecStart=/usr/local/bin/lmrelay serve
+# `lmrelay reload` posts to /admin/reload of the running daemon.
+ExecReload=/usr/local/bin/lmrelay reload
+
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+# Hardening — adjust if you need wider FS access.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/lmrelay
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target

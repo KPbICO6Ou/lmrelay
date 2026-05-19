@@ -4,17 +4,17 @@
 
 from fastapi.testclient import TestClient
 
-from freellama.core.cooldown import CooldownMatrix
-from freellama.core.health import HealthTracker
-from freellama.core.keys import KeyRing
-from freellama.core.types import ChatResponseChunk
+from lmrelay.core.cooldown import CooldownMatrix
+from lmrelay.core.health import HealthTracker
+from lmrelay.core.keys import KeyRing
+from lmrelay.core.types import ChatResponseChunk
 
 
 def test_auth_enforced_on_api(monkeypatch, tmp_path):
-    monkeypatch.setenv("FREELLAMA_HOME", str(tmp_path))
-    monkeypatch.setenv("FREELLAMA_TOKEN", "secret-xyz")
+    monkeypatch.setenv("LMRELAY_HOME", str(tmp_path))
+    monkeypatch.setenv("LMRELAY_TOKEN", "secret-xyz")
 
-    from freellama.server.app import build_app
+    from lmrelay.server.app import build_app
     from tests.integration.conftest import StubProvider
 
     stub = StubProvider()

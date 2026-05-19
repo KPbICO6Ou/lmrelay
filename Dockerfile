@@ -7,10 +7,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1
 
 COPY pyproject.toml README.md ./
-COPY freellama ./freellama
+COPY lmrelay ./lmrelay
 
 RUN pip install --no-cache-dir .
 
 EXPOSE 11434
 
-CMD ["freellama", "serve"]
+CMD ["lmrelay", "serve"]

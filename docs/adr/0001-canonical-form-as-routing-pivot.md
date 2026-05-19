@@ -1,6 +1,6 @@
 # Canonical Form as the only router-level type
 
-freellama exposes three client-facing **Wire Protocols** (Ollama, OpenAI,
+lmrelay exposes three client-facing **Wire Protocols** (Ollama, OpenAI,
 Anthropic) and dispatches to seven upstream Providers, most of which speak the
 OpenAI **Wire Format** and one of which (local Ollama) speaks the Ollama Wire
 Format. To avoid an N×M matrix of direct translators (~42 files on the current

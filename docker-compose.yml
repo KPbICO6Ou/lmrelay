@@ -3,25 +3,25 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: freellama
+    image: lmrelay
     pull_policy: build
     container_name: frl_app
     hostname: frl_app
     restart: unless-stopped
     ports:
-      - "${FREELLAMA_PORT:-11434}:11434"
+      - "${LMRELAY_PORT:-11434}:11434"
     # .env is optional — toml-only setups can omit it.
     env_file:
       - .env
     environment:
-      FREELLAMA_HOST: "0.0.0.0"
-      FREELLAMA_PORT: "11434"
-      FREELLAMA_HOME: "/root/.freellama"
+      LMRELAY_HOST: "0.0.0.0"
+      LMRELAY_PORT: "11434"
+      LMRELAY_HOME: "/root/.lmrelay"
       TZ: "${TZ:-UTC}"
     volumes:
-      # Put your freellama.toml into ./.freellama/freellama.toml on the host.
-      # After editing it run:  docker compose exec frl_app freellama reload
-      - ./.freellama:/root/.freellama
+      # Put your lmrelay.toml into ./.lmrelay/lmrelay.toml on the host.
+      # After editing it run:  docker compose exec frl_app lmrelay reload
+      - ./.lmrelay:/root/.lmrelay
       - /etc/localtime:/etc/localtime:ro
       - /etc/timezone:/etc/timezone:ro
     logging:
@@ -45,22 +45,22 @@ services:
     networks: [frl_network]
 
   frl_watcher:
-    image: freellama
+    image: lmrelay
     container_name: frl_watcher
     hostname: frl_watcher
     restart: unless-stopped
     depends_on:
       frl_app:
         condition: service_started
-    command: ["freellama-watcher", "--interval", "60"]
+    command: ["lmrelay-watcher", "--interval", "60"]
     env_file:
       - .env
     environment:
-      FREELLAMA_HOST: "frl_app"
-      FREELLAMA_PORT: "11434"
+      LMRELAY_HOST: "frl_app"
+      LMRELAY_PORT: "11434"
       TZ: "${TZ:-UTC}"
     volumes:
-      - ./.freellama:/root/.freellama
+      - ./.lmrelay:/root/.lmrelay
       - /etc/localtime:/etc/localtime:ro
       - /etc/timezone:/etc/timezone:ro
     logging:

@@ -4,7 +4,7 @@
 
 import json
 
-from freellama.core.types import ChatResponseChunk
+from lmrelay.core.types import ChatResponseChunk
 
 
 def test_ollama_ndjson_format(client):

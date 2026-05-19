@@ -1,0 +1,106 @@
+# lmrelay runtime configuration.
+#
+# Two well-known locations are searched, in order:
+#   1. ./lmrelay.toml                    — local checkout, in .gitignore
+#   2. ~/.lmrelay/lmrelay.toml         — installed (pipx / pip / docker)
+#
+# Process env vars take precedence over values here. `.env` files in the
+# same dirs are still loaded too (they layer underneath the OS env).
+#
+# After editing this file on a running gateway:  lmrelay reload
+
+[server]
+host       = "0.0.0.0"           # bind interface
+port       = 11434                # Ollama-compat port
+# auth_token = "..."              # uncomment to require Authorization: Bearer <token>
+log_level  = "INFO"
+
+[runtime]
+cooldown_seconds   = 60           # default for rate-limit errors
+request_timeout    = 120
+health_window      = 50
+model_catalog_ttl  = 21600        # 6 h
+disabled_providers = []           # e.g. ["cloudflare_wai", "huggingface"]
+
+[telemetry]
+enabled = false                   # OFF by default
+
+[cors]
+origins = ["*"]
+
+[metrics]
+enabled = false
+
+# -----------------------------------------------------------------------------
+# Providers.
+#
+# Each [[provider.X.keys]] block is one credential. Add as many as you have —
+# the router rotates through them on rate-limit / quota errors and keeps a
+# health score per (provider, key). Any provider you don't fill stays absent
+# from the chain.
+#
+# Per-provider catalog filter (optional fields on the [provider.X] table):
+#   include_free  = true     # show free-tier models  (default true)
+#   include_paid  = false    # show paid models too   (default false)
+#   include_extra = ["..."]  # fnmatch globs ALWAYS included, regardless of tier
+#   exclude       = ["..."]  # fnmatch globs ALWAYS dropped (wins over the rest)
+# Only OpenRouter currently exposes mixed free/paid tiers — the other
+# providers tag their catalogs as `free` by default.
+#
+# Optional fields on each [[provider.X.keys]] block:
+#   label   = "..."         — human-readable name shown by `lmrelay keys`
+#   models  = ["..."]       — per-key allow-list of model patterns
+#                              (fnmatch globs, case-sensitive).
+#                              Missing or empty = no filter, all models OK.
+#                              The router only routes a (provider, key, model)
+#                              triple through this key if at least one pattern
+#                              matches the resolved model id.
+# Examples:
+#   models = ["*:free"]                 # only OpenRouter free tier
+#   models = ["meta-llama/*"]           # only Meta models
+#   models = ["gemini-2.5-*"]           # only Gemini 2.5 family
+#   models = ["qwen/qwen3-coder:free"]  # exactly one model
+# -----------------------------------------------------------------------------
+
+# [provider.openrouter]
+# include_paid  = false                       # default: only free models
+# include_extra = ["openai/gpt-4o-mini"]      # cherry-pick one paid model
+# exclude       = ["meta-llama/llama-3.2-1b:free"]
+#
+# [[provider.openrouter.keys]]
+# api_key = "sk-or-v1-..."
+# label   = "personal-free"
+# models  = ["*:free"]              # cap this key to free-tier only
+#
+# [[provider.openrouter.keys]]
+# api_key = "sk-or-v1-..."
+# label   = "work"
+# # no `models` field → this key handles everything else
+
+# [provider.groq]
+# [[provider.groq.keys]]
+# api_key = "gsk_..."
+
+# [provider.nvidia_nim]
+# [[provider.nvidia_nim.keys]]
+# api_key = "nvapi-..."
+
+# [provider.huggingface]
+# [[provider.huggingface.keys]]
+# api_key = "hf_..."
+
+# [provider.cerebras]
+# [[provider.cerebras.keys]]
+# api_key = "csk-..."
+
+# [provider.cloudflare_wai]
+# account_id = "abc123def..."
+# [[provider.cloudflare_wai.keys]]
+# api_key = "cf-..."
+
+# [provider.gemini]
+# [[provider.gemini.keys]]
+# api_key = "AIza..."
+
+# [provider.ollama_backend]
+# base_url = "http://127.0.0.1:11435"

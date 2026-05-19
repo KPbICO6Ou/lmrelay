@@ -1,0 +1,29 @@
+[Unit]
+Description=lmrelay head-of-chain watcher
+Documentation=https://github.com/KPbICO6Ou/lmrelay
+After=network-online.target lmrelay.service
+Wants=network-online.target
+PartOf=lmrelay.service
+
+[Service]
+Type=exec
+User=lmrelay
+Group=lmrelay
+WorkingDirectory=/var/lib/lmrelay
+
+Environment=LMRELAY_HOME=/var/lib/lmrelay
+EnvironmentFile=-/etc/lmrelay/lmrelay.env
+
+ExecStart=/usr/local/bin/lmrelay-watcher --interval 60
+
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/lmrelay
+
+[Install]
+WantedBy=multi-user.target

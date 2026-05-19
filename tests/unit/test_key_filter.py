@@ -5,8 +5,8 @@
 import textwrap
 from pathlib import Path
 
-from freellama.core.keys import KeyEntry, KeyRing
-from freellama.core.router import build_candidate_chain
+from lmrelay.core.keys import KeyEntry, KeyRing
+from lmrelay.core.router import build_candidate_chain
 
 
 def write(path: Path, text: str) -> None:
@@ -53,8 +53,8 @@ def test_allows_model_case_sensitive():
 
 def test_from_env_parses_models_field(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("FREELLAMA_HOME", str(tmp_path / "home"))
-    write(tmp_path / "freellama.toml", """
+    monkeypatch.setenv("LMRELAY_HOME", str(tmp_path / "home"))
+    write(tmp_path / "lmrelay.toml", """
         [provider.openrouter]
         [[provider.openrouter.keys]]
         api_key = "or-free"

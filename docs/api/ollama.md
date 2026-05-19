@@ -2,7 +2,7 @@
 
 | Method | Path                                | Supported | Notes                                |
 |--------|-------------------------------------|-----------|--------------------------------------|
-| GET    | `/api/version`                      | yes       | returns `{"version":"freellama-0.0.1"}` |
+| GET    | `/api/version`                      | yes       | returns `{"version":"lmrelay-0.0.1"}` |
 | GET    | `/api/tags`                         | yes       | all upstream models + virtual aliases  |
 | POST   | `/api/show`                         | yes       | per-model metadata                   |
 | GET    | `/api/ps`                           | yes       | empty array (we don't load to GPU)   |

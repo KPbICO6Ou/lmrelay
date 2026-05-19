@@ -7,9 +7,9 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from freellama.core.cooldown import CooldownMatrix
-from freellama.core.errors import ErrorClass
-from freellama.core.health import HealthTracker
+from lmrelay.core.cooldown import CooldownMatrix
+from lmrelay.core.errors import ErrorClass
+from lmrelay.core.health import HealthTracker
 
 
 def write(path: Path, text: str) -> None:
@@ -19,17 +19,17 @@ def write(path: Path, text: str) -> None:
 
 def test_reload_picks_up_new_toml(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("FREELLAMA_HOME", str(tmp_path / "home"))
-    for var in ("FREELLAMA_TOKEN", "FREELLAMA_DISABLED_PROVIDERS",
+    monkeypatch.setenv("LMRELAY_HOME", str(tmp_path / "home"))
+    for var in ("LMRELAY_TOKEN", "LMRELAY_DISABLED_PROVIDERS",
                 "OPENROUTER_API_KEY", "GROQ_API_KEY"):
         monkeypatch.delenv(var, raising=False)
-    write(tmp_path / "freellama.toml", """
+    write(tmp_path / "lmrelay.toml", """
         [provider.openrouter]
         [[provider.openrouter.keys]]
         api_key = "or-1"
     """)
 
-    from freellama.server.app import build_app
+    from lmrelay.server.app import build_app
     app = build_app()
     with TestClient(app) as tc:
         app.state.cooldown = CooldownMatrix()
@@ -42,7 +42,7 @@ def test_reload_picks_up_new_toml(monkeypatch, tmp_path):
         assert "openrouter" in body["providers"]
         assert body["total_keys"] >= 1
 
-        write(tmp_path / "freellama.toml", """
+        write(tmp_path / "lmrelay.toml", """
             [runtime]
             disabled_providers = ["openrouter"]
 
@@ -67,15 +67,15 @@ def test_reload_picks_up_new_toml(monkeypatch, tmp_path):
 
 def test_reload_clears_cooldown_state(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("FREELLAMA_HOME", str(tmp_path / "home"))
-    monkeypatch.delenv("FREELLAMA_TOKEN", raising=False)
-    write(tmp_path / "freellama.toml", """
+    monkeypatch.setenv("LMRELAY_HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("LMRELAY_TOKEN", raising=False)
+    write(tmp_path / "lmrelay.toml", """
         [provider.openrouter]
         [[provider.openrouter.keys]]
         api_key = "or-1"
     """)
 
-    from freellama.server.app import build_app
+    from lmrelay.server.app import build_app
     app = build_app()
     with TestClient(app) as tc:
         app.state.cooldown = CooldownMatrix()
@@ -88,11 +88,11 @@ def test_reload_clears_cooldown_state(monkeypatch, tmp_path):
 
 def test_reload_requires_auth_when_token_set(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("FREELLAMA_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("FREELLAMA_TOKEN", "secret")
-    write(tmp_path / "freellama.toml", "")
+    monkeypatch.setenv("LMRELAY_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("LMRELAY_TOKEN", "secret")
+    write(tmp_path / "lmrelay.toml", "")
 
-    from freellama.server.app import build_app
+    from lmrelay.server.app import build_app
     app = build_app()
     with TestClient(app) as tc:
         unauth = tc.post("/admin/reload")

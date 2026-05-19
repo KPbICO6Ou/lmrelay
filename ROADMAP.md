@@ -1,18 +1,18 @@
-# ROADMAP.md — `freellama`
+# ROADMAP.md — `lmrelay`
 
 > **Purpose of this document.** Technical specification and roadmap in one for the
-> standalone `freellama` project. Covers the final v1.0 state: repo layout,
+> standalone `lmrelay` project. Covers the final v1.0 state: repo layout,
 > module and function names, configuration, the full API surface for all
 > three protocols, providers, the failover engine, the CLI, agent
 > launchers, the watcher, tests, docker, and distribution. No references
-> to any existing OSS projects — `freellama` is written from scratch.
+> to any existing OSS projects — `lmrelay` is written from scratch.
 > Code style — `~/.claude/CLAUDE.md` + `~/.claude/rules/python.md`.
 
 ---
 
 ## 1. Concept and positioning
 
-**`freellama` is a local server that emulates Ollama and, instead of
+**`lmrelay` is a local server that emulates Ollama and, instead of
 using a GPU, relies on a pool of free-tier cloud LLM providers with
 automatic failover.**
 
@@ -28,7 +28,7 @@ Continue, and Cursor with a single command — no vendor payments needed.
 > One local endpoint, three protocols (Ollama / OpenAI / Anthropic),
 > seven free providers, zero configuration after install.
 
-### Non-goals (what `freellama` does **not** do)
+### Non-goals (what `lmrelay` does **not** do)
 
 - It does not host models locally (real Ollama already does that, and we
   can pull it in as one of the providers).
@@ -56,7 +56,7 @@ Continue, and Cursor with a single command — no vendor payments needed.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
-│                          freellama serve                             │
+│                          lmrelay serve                             │
 │                        :11434 (FastAPI app)                          │
 ├──────────────────────────────────────────────────────────────────────┤
 │                                                                      │
@@ -92,10 +92,10 @@ Continue, and Cursor with a single command — no vendor payments needed.
 └──────────────────────────────────────────────────────────────────────┘
 
            ┌──────────────────────────────────────────┐
-           │           freellama-watcher              │
+           │           lmrelay-watcher              │
            │   probe head of chain every 60s          │
            │   on failure → rotate, update health     │
-           │   state: ~/.freellama/watcher.json       │
+           │   state: ~/.lmrelay/watcher.json       │
            └──────────────────────────────────────────┘
 ```
 
@@ -115,7 +115,7 @@ Continue, and Cursor with a single command — no vendor payments needed.
   `(provider, key, error_class)`. Stateless across restarts (no point
   carrying it over — cooldowns are short).
 - **Health score is a separate **persistent** structure**
-  (`~/.freellama/health.json`), a rolling window of the last 50 requests
+  (`~/.lmrelay/health.json`), a rolling window of the last 50 requests
   per `(provider, key)` pair.
 
 ---
@@ -123,7 +123,7 @@ Continue, and Cursor with a single command — no vendor payments needed.
 ## 3. Repository structure
 
 ```
-freellama/
+lmrelay/
 ├── pyproject.toml
 ├── README.md
 ├── ROADMAP.md                  # this file
@@ -148,15 +148,15 @@ freellama/
 │       ├── ollama.md           # /api/* endpoints with curl examples
 │       ├── openai.md           # /v1/* endpoints
 │       └── anthropic.md        # /anthropic/v1/* endpoints
-├── freellama/
+├── lmrelay/
 │   ├── __init__.py             # __version__ = "0.1.0"
-│   ├── __main__.py             # python -m freellama → cli.main:main
-│   ├── config.py               # FreellamaConfig from env
+│   ├── __main__.py             # python -m lmrelay → cli.main:main
+│   ├── config.py               # LMRelayConfig from env
 │   ├── logging_setup.py        # LOGGING dict + setup_logging()
 │   │
 │   ├── cli/
 │   │   ├── __init__.py
-│   │   ├── main.py             # argparse, entry "freellama"
+│   │   ├── main.py             # argparse, entry "lmrelay"
 │   │   ├── cmd_serve.py
 │   │   ├── cmd_init.py
 │   │   ├── cmd_doctor.py
@@ -169,7 +169,7 @@ freellama/
 │   │   ├── cmd_migrate_ollama.py
 │   │   ├── cmd_telemetry.py
 │   │   ├── cmd_dashboard.py    # TUI on rich
-│   │   └── watcher.py          # entry "freellama-watcher"
+│   │   └── watcher.py          # entry "lmrelay-watcher"
 │   │
 │   ├── server/
 │   │   ├── __init__.py
@@ -214,10 +214,10 @@ freellama/
 │   │   ├── model_catalog.py    # ModelCatalog (cached free-models)
 │   │   ├── model_resolver.py   # resolve_model_name(name) -> Iter[(provider, model_id)]
 │   │   ├── aliases.py          # virtual aliases free/fast/quality/coding
-│   │   ├── events.py           # append_event() → ~/.freellama/events.jsonl
+│   │   ├── events.py           # append_event() → ~/.lmrelay/events.jsonl
 │   │   ├── auth.py             # check_bearer_token
 │   │   ├── telemetry.py        # opt-in beacon
-│   │   └── paths.py            # FREELLAMA_HOME, file locations
+│   │   └── paths.py            # LMRELAY_HOME, file locations
 │   │
 │   ├── integrations/
 │   │   ├── __init__.py
@@ -253,7 +253,7 @@ freellama/
 │   │   ├── test_api_openai.py
 │   │   ├── test_api_anthropic.py
 │   │   └── test_streaming.py
-│   ├── e2e/                          # marker e2e, opt-in via FREELLAMA_E2E=1
+│   ├── e2e/                          # marker e2e, opt-in via LMRELAY_E2E=1
 │   │   ├── test_claude_code_launch.py
 │   │   ├── test_openclaw_launch.py
 │   │   └── test_openwebui_compat.py  # docker-compose with openwebui
@@ -287,25 +287,25 @@ freellama/
 
 ```bash
 # Server bind
-FREELLAMA_HOST=0.0.0.0            # default 0.0.0.0 (LAN-visible)
-FREELLAMA_PORT=11434              # default 11434 (Ollama-compat)
+LMRELAY_HOST=0.0.0.0            # default 0.0.0.0 (LAN-visible)
+LMRELAY_PORT=11434              # default 11434 (Ollama-compat)
 
 # State directory
-FREELLAMA_HOME=~/.freellama       # default ~/.freellama
+LMRELAY_HOME=~/.lmrelay       # default ~/.lmrelay
 
 # Security
-FREELLAMA_TOKEN=                  # optional shared-secret; EMPTY or unset = auth disabled.
+LMRELAY_TOKEN=                  # optional shared-secret; EMPTY or unset = auth disabled.
                                   # If set, a Bearer header is required for all
                                   # /api/* /v1/* /anthropic/v1/* endpoints.
                                   # /health /ready /metrics /docs are always auth-free.
 
 # Behaviour
-FREELLAMA_LOG_LEVEL=INFO          # DEBUG / INFO / WARNING / ERROR
-FREELLAMA_TELEMETRY=off           # off (default) / on
-FREELLAMA_COOLDOWN_SECONDS=60     # cooldown for RATE_LIMIT-class errors
-FREELLAMA_REQUEST_TIMEOUT=120     # provider request timeout (seconds)
-FREELLAMA_HEALTH_WINDOW=50        # health-score window size
-FREELLAMA_MODEL_CATALOG_TTL=21600 # 6 hours in seconds
+LMRELAY_LOG_LEVEL=INFO          # DEBUG / INFO / WARNING / ERROR
+LMRELAY_TELEMETRY=off           # off (default) / on
+LMRELAY_COOLDOWN_SECONDS=60     # cooldown for RATE_LIMIT-class errors
+LMRELAY_REQUEST_TIMEOUT=120     # provider request timeout (seconds)
+LMRELAY_HEALTH_WINDOW=50        # health-score window size
+LMRELAY_MODEL_CATALOG_TTL=21600 # 6 hours in seconds
 
 # Local Ollama as backend
 OLLAMA_BACKEND_URL=               # http://127.0.0.1:11435 if you want
@@ -334,16 +334,16 @@ CLOUDFLARE_ACCOUNT_ID=...         # required for CF
 
 ### 4.2. `.env` file
 
-Loaded from `~/.freellama/.env` via `python-dotenv` at startup.
+Loaded from `~/.lmrelay/.env` via `python-dotenv` at startup.
 Process environment variables override `.env`. This gives you two
 scenarios:
 
-- **Single-user install** — `freellama init` writes `~/.freellama/.env`
+- **Single-user install** — `lmrelay init` writes `~/.lmrelay/.env`
   and there's nothing else to do.
 - **Docker / systemd** — `.env` is mounted/inherited via the unit file,
   and the user home directory may not exist at all.
 
-### 4.3. `freellama/config.py`
+### 4.3. `lmrelay/config.py`
 
 ```python
 #!/usr/bin/env python3
@@ -358,15 +358,15 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 # Local imports
-from freellama.core.paths import FREELLAMA_HOME
+from lmrelay.core.paths import LMRELAY_HOME
 
-load_dotenv(FREELLAMA_HOME / ".env", override=False)
+load_dotenv(LMRELAY_HOME / ".env", override=False)
 
 TRUE_VALUES = ("1", "true", "yes", "on", "enabled")
 
 
 @dataclass(frozen=True)
-class FreellamaConfig:
+class LMRelayConfig:
     """Runtime config. Build via `load_config()`, never instantiate directly."""
 
     host: str
@@ -382,19 +382,19 @@ class FreellamaConfig:
     ollama_backend_url: str | None
 
 
-def load_config() -> FreellamaConfig:
+def load_config() -> LMRelayConfig:
     """Build config from env. Called once on server startup and from CLI."""
-    return FreellamaConfig(
-        host=os.getenv("FREELLAMA_HOST", "0.0.0.0"),
-        port=int(os.getenv("FREELLAMA_PORT", "11434")),
-        home=FREELLAMA_HOME,
-        auth_token=os.getenv("FREELLAMA_TOKEN") or None,
-        log_level=os.getenv("FREELLAMA_LOG_LEVEL", "INFO").upper(),
-        telemetry_enabled=os.getenv("FREELLAMA_TELEMETRY", "off").lower() in TRUE_VALUES,
-        cooldown_seconds=int(os.getenv("FREELLAMA_COOLDOWN_SECONDS", "60")),
-        request_timeout=int(os.getenv("FREELLAMA_REQUEST_TIMEOUT", "120")),
-        health_window=int(os.getenv("FREELLAMA_HEALTH_WINDOW", "50")),
-        model_catalog_ttl=int(os.getenv("FREELLAMA_MODEL_CATALOG_TTL", "21600")),
+    return LMRelayConfig(
+        host=os.getenv("LMRELAY_HOST", "0.0.0.0"),
+        port=int(os.getenv("LMRELAY_PORT", "11434")),
+        home=LMRELAY_HOME,
+        auth_token=os.getenv("LMRELAY_TOKEN") or None,
+        log_level=os.getenv("LMRELAY_LOG_LEVEL", "INFO").upper(),
+        telemetry_enabled=os.getenv("LMRELAY_TELEMETRY", "off").lower() in TRUE_VALUES,
+        cooldown_seconds=int(os.getenv("LMRELAY_COOLDOWN_SECONDS", "60")),
+        request_timeout=int(os.getenv("LMRELAY_REQUEST_TIMEOUT", "120")),
+        health_window=int(os.getenv("LMRELAY_HEALTH_WINDOW", "50")),
+        model_catalog_ttl=int(os.getenv("LMRELAY_MODEL_CATALOG_TTL", "21600")),
         ollama_backend_url=os.getenv("OLLAMA_BACKEND_URL") or None,
     )
 ```
@@ -409,7 +409,7 @@ def load_config() -> FreellamaConfig:
 
 | Method | Path | Supported? | Notes |
 |---|---|---|---|
-| GET | `/api/version` | yes | returns `{"version": "freellama-1.0.0"}` (mocks Ollama 0.5.x for client compatibility) |
+| GET | `/api/version` | yes | returns `{"version": "lmrelay-1.0.0"}` (mocks Ollama 0.5.x for client compatibility) |
 | GET | `/api/tags` | yes | list of every available model in Ollama shape |
 | POST | `/api/show` | yes | per-model details |
 | GET | `/api/ps` | yes | empty array — we don't "keep models in memory" |
@@ -443,9 +443,9 @@ def load_config() -> FreellamaConfig:
 |---|---|---|
 | GET | `/health` | liveness, no auth |
 | GET | `/ready` | readiness: at least one valid key must exist |
-| GET | `/metrics` | Prometheus text format (optional, enabled via `FREELLAMA_METRICS=on`) |
+| GET | `/metrics` | Prometheus text format (optional, enabled via `LMRELAY_METRICS=on`) |
 
-### 5.2. `freellama/server/app.py`
+### 5.2. `lmrelay/server/app.py`
 
 ```python
 #!/usr/bin/env python3
@@ -459,13 +459,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 # Local imports
-from freellama import __version__
-from freellama.config import load_config
-from freellama.core.health import HealthTracker
-from freellama.core.keys import KeyRing
-from freellama.core.model_catalog import ModelCatalog
-from freellama.logging_setup import setup_logging
-from freellama.server import (
+from lmrelay import __version__
+from lmrelay.config import load_config
+from lmrelay.core.health import HealthTracker
+from lmrelay.core.keys import KeyRing
+from lmrelay.core.model_catalog import ModelCatalog
+from lmrelay.logging_setup import setup_logging
+from lmrelay.server import (
     middleware,
     errors,
     routes_anthropic,
@@ -488,16 +488,16 @@ async def lifespan(app: FastAPI):
     app.state.health = HealthTracker.load(config.home / "health.json", config.health_window)
     app.state.catalog = ModelCatalog.load(config.home / "catalog.json", config.model_catalog_ttl)
 
-    logger.info(f"freellama {__version__} ready on {config.host}:{config.port}")
+    logger.info(f"lmrelay {__version__} ready on {config.host}:{config.port}")
     logger.info(f"providers with keys: {app.state.key_ring.providers_with_keys()}")
     yield
     app.state.health.flush()
-    logger.info("freellama shutdown complete")
+    logger.info("lmrelay shutdown complete")
 
 
 def build_app() -> FastAPI:
     app = FastAPI(
-        title="freellama",
+        title="lmrelay",
         version=__version__,
         lifespan=lifespan,
         docs_url="/docs",
@@ -525,7 +525,7 @@ app = build_app()
 ### 5.3. Middleware (logging + auth)
 
 ```python
-# freellama/server/middleware.py
+# lmrelay/server/middleware.py
 import logging
 import time
 import uuid
@@ -533,7 +533,7 @@ import uuid
 from fastapi import FastAPI, Request, Response, HTTPException
 
 # Local imports
-from freellama.core.auth import check_bearer_token
+from lmrelay.core.auth import check_bearer_token
 
 logger = logging.getLogger(__name__)
 
@@ -561,7 +561,7 @@ def register(app: FastAPI) -> None:
             f"{client} {request.method} {request.url.path}: "
             f"{response.status_code} ({elapsed:.2f}s) [req={request_id}]"
         )
-        response.headers["X-Freellama-Request-Id"] = request_id
+        response.headers["X-LMRelay-Request-Id"] = request_id
         return response
 ```
 
@@ -569,7 +569,7 @@ def register(app: FastAPI) -> None:
 
 ## 6. Translators (canonical format)
 
-### 6.1. `freellama/core/types.py` — canonical models
+### 6.1. `lmrelay/core/types.py` — canonical models
 
 ```python
 #!/usr/bin/env python3
@@ -632,7 +632,7 @@ class EmbeddingResponse(BaseModel):
 ### 6.2. Example translator: Ollama → canonical
 
 ```python
-# freellama/translators/ollama_to_canonical.py
+# lmrelay/translators/ollama_to_canonical.py
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Translate incoming Ollama /api/chat body to canonical ChatRequest."""
@@ -640,7 +640,7 @@ class EmbeddingResponse(BaseModel):
 from typing import Any
 
 # Local imports
-from freellama.core.types import ChatMessage, ChatRequest, ToolDef
+from lmrelay.core.types import ChatMessage, ChatRequest, ToolDef
 
 
 def translate_chat_request(body: dict[str, Any]) -> ChatRequest:
@@ -693,13 +693,13 @@ def _translate_format(fmt) -> dict | None:
 ### 6.3. Example: canonical → Ollama NDJSON stream
 
 ```python
-# freellama/translators/canonical_to_ollama.py
+# lmrelay/translators/canonical_to_ollama.py
 import json
 from datetime import datetime, timezone
 from typing import AsyncIterator
 
 # Local imports
-from freellama.core.types import ChatResponseChunk
+from lmrelay.core.types import ChatResponseChunk
 
 
 async def format_chat_stream(
@@ -746,7 +746,7 @@ The translator must:
 
 ### 6.5. Stream framing
 
-`freellama/translators/stream_framing.py`:
+`lmrelay/translators/stream_framing.py`:
 
 ```python
 def ndjson_chunk(payload: dict) -> bytes:
@@ -769,7 +769,7 @@ def sse_done() -> bytes:
 
 ## 7. Providers
 
-### 7.1. `freellama/providers/base.py`
+### 7.1. `lmrelay/providers/base.py`
 
 ```python
 #!/usr/bin/env python3
@@ -780,8 +780,8 @@ import abc
 from typing import AsyncIterator, Optional
 
 # Local imports
-from freellama.core.errors import CanonicalError
-from freellama.core.types import (
+from lmrelay.core.errors import CanonicalError
+from lmrelay.core.types import (
     ChatRequest, ChatResponseChunk,
     EmbeddingRequest, EmbeddingResponse,
 )
@@ -839,7 +839,7 @@ class BaseProvider(abc.ABC):
 `core/router.py` skips such providers when assembling the chain for the
 matching request type.
 
-### 7.3. Example provider: `freellama/providers/openrouter.py`
+### 7.3. Example provider: `lmrelay/providers/openrouter.py`
 
 ```python
 #!/usr/bin/env python3
@@ -853,13 +853,13 @@ from typing import AsyncIterator
 import httpx
 
 # Local imports
-from freellama.core.errors import CanonicalError, ErrorClass
-from freellama.core.types import (
+from lmrelay.core.errors import CanonicalError, ErrorClass
+from lmrelay.core.types import (
     ChatRequest, ChatResponseChunk,
     EmbeddingRequest, EmbeddingResponse,
 )
-from freellama.providers.base import BaseProvider
-from freellama.translators.canonical_to_openai import (
+from lmrelay.providers.base import BaseProvider
+from lmrelay.translators.canonical_to_openai import (
     serialize_chat_request, parse_chat_stream_chunk,
 )
 
@@ -867,8 +867,8 @@ logger = logging.getLogger(__name__)
 
 OPENROUTER_BASE = "https://openrouter.ai/api/v1"
 APP_HEADERS = {
-    "HTTP-Referer": "https://github.com/<owner>/freellama",
-    "X-Title": "freellama",
+    "HTTP-Referer": "https://github.com/<owner>/lmrelay",
+    "X-Title": "lmrelay",
 }
 
 
@@ -970,7 +970,7 @@ def classify_http_error(response: httpx.Response) -> CanonicalError:
     return CanonicalError(ErrorClass.UNKNOWN, status, body_text or f"HTTP {status}")
 ```
 
-### 7.4. `freellama/providers/registry.py`
+### 7.4. `lmrelay/providers/registry.py`
 
 ```python
 #!/usr/bin/env python3
@@ -980,14 +980,14 @@ def classify_http_error(response: httpx.Response) -> CanonicalError:
 import httpx
 
 # Local imports
-from freellama.providers.base import BaseProvider
-from freellama.providers.cerebras import CerebrasProvider
-from freellama.providers.cloudflare_wai import CloudflareWaiProvider
-from freellama.providers.groq import GroqProvider
-from freellama.providers.huggingface import HuggingFaceProvider
-from freellama.providers.nvidia_nim import NvidiaNimProvider
-from freellama.providers.ollama_backend import OllamaBackendProvider
-from freellama.providers.openrouter import OpenRouterProvider
+from lmrelay.providers.base import BaseProvider
+from lmrelay.providers.cerebras import CerebrasProvider
+from lmrelay.providers.cloudflare_wai import CloudflareWaiProvider
+from lmrelay.providers.groq import GroqProvider
+from lmrelay.providers.huggingface import HuggingFaceProvider
+from lmrelay.providers.nvidia_nim import NvidiaNimProvider
+from lmrelay.providers.ollama_backend import OllamaBackendProvider
+from lmrelay.providers.openrouter import OpenRouterProvider
 
 PROVIDER_NAMES = (
     "openrouter", "groq", "nvidia_nim", "huggingface",
@@ -1014,7 +1014,7 @@ def build_providers(http: httpx.AsyncClient) -> dict[str, BaseProvider]:
 ### 8.1. Canonical error taxonomy
 
 ```python
-# freellama/core/errors.py
+# lmrelay/core/errors.py
 from dataclasses import dataclass
 from enum import Enum
 
@@ -1043,12 +1043,12 @@ class CanonicalError(Exception):
 ### 8.2. Cooldown matrix
 
 ```python
-# freellama/core/cooldown.py
+# lmrelay/core/cooldown.py
 import time
 from dataclasses import dataclass, field
 
 # Local imports
-from freellama.core.errors import ErrorClass
+from lmrelay.core.errors import ErrorClass
 
 # Cooldown TTL by error class (seconds)
 COOLDOWN_TTL = {
@@ -1092,13 +1092,13 @@ class CooldownMatrix:
 ### 8.3. Multi-key parsing
 
 ```python
-# freellama/core/keys.py
+# lmrelay/core/keys.py
 import os
 import re
 from dataclasses import dataclass, field
 
 # Local imports
-from freellama.providers.registry import PROVIDER_NAMES
+from lmrelay.providers.registry import PROVIDER_NAMES
 
 # Mapping provider name → env var prefix
 ENV_PREFIX = {
@@ -1156,7 +1156,7 @@ def collect_keys_with_prefix(prefix: str) -> list[str]:
 ### 8.4. Health tracker (persistent)
 
 ```python
-# freellama/core/health.py
+# lmrelay/core/health.py
 import json
 from collections import deque
 from dataclasses import dataclass, field
@@ -1211,18 +1211,18 @@ class HealthTracker:
 ### 8.5. Failover router
 
 ```python
-# freellama/core/router.py
+# lmrelay/core/router.py
 import logging
 from typing import AsyncIterator
 
 # Local imports
-from freellama.core.cooldown import CooldownMatrix
-from freellama.core.errors import CanonicalError, ErrorClass
-from freellama.core.health import HealthTracker
-from freellama.core.keys import KeyRing
-from freellama.core.model_resolver import resolve_model_name
-from freellama.core.types import ChatRequest, ChatResponseChunk
-from freellama.providers.base import BaseProvider
+from lmrelay.core.cooldown import CooldownMatrix
+from lmrelay.core.errors import CanonicalError, ErrorClass
+from lmrelay.core.health import HealthTracker
+from lmrelay.core.keys import KeyRing
+from lmrelay.core.model_resolver import resolve_model_name
+from lmrelay.core.types import ChatRequest, ChatResponseChunk
+from lmrelay.providers.base import BaseProvider
 
 logger = logging.getLogger(__name__)
 
@@ -1322,7 +1322,7 @@ def build_candidate_chain(
    `embed`. Resolved dynamically based on health score and the
    capability matrix.
 
-### 9.2. `freellama/core/aliases.py`
+### 9.2. `lmrelay/core/aliases.py`
 
 ```python
 #!/usr/bin/env python3
@@ -1333,7 +1333,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 # Local imports
-from freellama.providers.base import BaseProvider
+from lmrelay.providers.base import BaseProvider
 
 
 @dataclass(frozen=True)
@@ -1409,12 +1409,12 @@ def resolve_alias(
 ### 9.3. Model resolver
 
 ```python
-# freellama/core/model_resolver.py
+# lmrelay/core/model_resolver.py
 from typing import Iterator
 
 # Local imports
-from freellama.core.aliases import ALIASES, resolve_alias
-from freellama.providers.base import BaseProvider
+from lmrelay.core.aliases import ALIASES, resolve_alias
+from lmrelay.providers.base import BaseProvider
 
 # Curated Ollama-style aliases → canonical model IDs to *try* across providers.
 OLLAMA_STYLE_MAP: dict[str, list[str]] = {
@@ -1476,7 +1476,7 @@ def build_tags_response(providers: dict[str, BaseProvider]) -> dict:
                 "model": ollama_name,
                 "size": 0,
                 "modified_at": "1970-01-01T00:00:00Z",
-                "digest": "freellama:" + provider_name,
+                "digest": "lmrelay:" + provider_name,
                 "details": {
                     "format": "remote",
                     "family": provider_name,
@@ -1490,7 +1490,7 @@ def build_tags_response(providers: dict[str, BaseProvider]) -> dict:
             "model": alias_name,
             "size": 0,
             "modified_at": "1970-01-01T00:00:00Z",
-            "digest": "freellama:alias:" + alias_name,
+            "digest": "lmrelay:alias:" + alias_name,
             "details": {"format": "alias", "family": "virtual",
                         "parameter_size": "auto", "quantization_level": "n/a"},
         })
@@ -1505,34 +1505,34 @@ def build_tags_response(providers: dict[str, BaseProvider]) -> dict:
 
 | Command | Purpose |
 |---|---|
-| `freellama init` | interactive wizard: asks for keys, writes `~/.freellama/.env` |
-| `freellama serve` | launches the FastAPI app (uvicorn in prod, dev-reload via flag) |
-| `freellama keys` | which keys are recognised / cooling / health-score |
-| `freellama list [--provider X] [--alias Y]` | list of available models |
-| `freellama doctor [--claude / --openclaw]` | pre-flight: keys, port, `/etc/hosts`, agent specifics |
-| `freellama audit-models` | live-probes every model with every key, updates catalog + health |
-| `freellama bench [--provider X]` | p50/p95/tok-s per provider |
-| `freellama run claude / openclaw / codex / gemini` | env-inject + exec the agent CLI |
-| `freellama bind aider / continue / cursor / lobechat` | writes a permanent agent config |
-| `freellama migrate-ollama` | moves the local Ollama from 11434 to 11435, registers it as a backend |
-| `freellama telemetry [on/off/status]` | controls the opt-in beacon |
-| `freellama dashboard` | TUI on `rich` — token counter, provider health, rotation log |
-| `freellama-watcher [--interval N] [--once] [--status]` | separate binary, daemon |
-| `freellama version` | version |
+| `lmrelay init` | interactive wizard: asks for keys, writes `~/.lmrelay/.env` |
+| `lmrelay serve` | launches the FastAPI app (uvicorn in prod, dev-reload via flag) |
+| `lmrelay keys` | which keys are recognised / cooling / health-score |
+| `lmrelay list [--provider X] [--alias Y]` | list of available models |
+| `lmrelay doctor [--claude / --openclaw]` | pre-flight: keys, port, `/etc/hosts`, agent specifics |
+| `lmrelay audit-models` | live-probes every model with every key, updates catalog + health |
+| `lmrelay bench [--provider X]` | p50/p95/tok-s per provider |
+| `lmrelay run claude / openclaw / codex / gemini` | env-inject + exec the agent CLI |
+| `lmrelay bind aider / continue / cursor / lobechat` | writes a permanent agent config |
+| `lmrelay migrate-ollama` | moves the local Ollama from 11434 to 11435, registers it as a backend |
+| `lmrelay telemetry [on/off/status]` | controls the opt-in beacon |
+| `lmrelay dashboard` | TUI on `rich` — token counter, provider health, rotation log |
+| `lmrelay-watcher [--interval N] [--once] [--status]` | separate binary, daemon |
+| `lmrelay version` | version |
 
-### 10.2. `freellama/cli/main.py`
+### 10.2. `lmrelay/cli/main.py`
 
 ```python
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""freellama CLI entry point."""
+"""lmrelay CLI entry point."""
 
 import argparse
 import sys
 
 # Local imports
-from freellama import __version__
-from freellama.cli import (
+from lmrelay import __version__
+from lmrelay.cli import (
     cmd_audit, cmd_bench, cmd_bind, cmd_dashboard, cmd_doctor,
     cmd_init, cmd_keys, cmd_list, cmd_migrate_ollama, cmd_run,
     cmd_serve, cmd_telemetry,
@@ -1541,10 +1541,10 @@ from freellama.cli import (
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="freellama",
+        prog="lmrelay",
         description="Drop-in Ollama server backed by free cloud LLM tiers.",
     )
-    parser.add_argument("--version", action="version", version=f"freellama {__version__}")
+    parser.add_argument("--version", action="version", version=f"lmrelay {__version__}")
     sub = parser.add_subparsers(dest="command")
 
     cmd_init.add_parser(sub)
@@ -1578,19 +1578,19 @@ if __name__ == "__main__":
 ### 10.3. Every `cmd_*.py` follows the same pattern
 
 ```python
-# freellama/cli/cmd_serve.py
+# lmrelay/cli/cmd_serve.py
 import argparse
 
 import uvicorn
 
 # Local imports
-from freellama.config import load_config
+from lmrelay.config import load_config
 
 
 def add_parser(sub: argparse._SubParsersAction) -> None:
-    parser = sub.add_parser("serve", help="Run the freellama gateway")
-    parser.add_argument("--host", default=None, help="overrides FREELLAMA_HOST")
-    parser.add_argument("--port", type=int, default=None, help="overrides FREELLAMA_PORT")
+    parser = sub.add_parser("serve", help="Run the lmrelay gateway")
+    parser.add_argument("--host", default=None, help="overrides LMRELAY_HOST")
+    parser.add_argument("--port", type=int, default=None, help="overrides LMRELAY_PORT")
     parser.add_argument("--reload", action="store_true", help="dev-mode auto-reload")
     parser.set_defaults(handler=handle)
 
@@ -1600,7 +1600,7 @@ def handle(args: argparse.Namespace) -> None:
     host = args.host or config.host
     port = args.port or config.port
     uvicorn.run(
-        "freellama.server.app:app",
+        "lmrelay.server.app:app",
         host=host,
         port=port,
         reload=args.reload,
@@ -1615,7 +1615,7 @@ def handle(args: argparse.Namespace) -> None:
 
 ## 11. Agent integrations
 
-### 11.1. `freellama/integrations/base.py`
+### 11.1. `lmrelay/integrations/base.py`
 
 ```python
 #!/usr/bin/env python3
@@ -1639,7 +1639,7 @@ class BaseIntegration(abc.ABC):
 
     @abc.abstractmethod
     def prepare_launch(self, user_argv: list[str], base_url: str) -> LaunchSpec:
-        """Return env+argv for `freellama run <name>`."""
+        """Return env+argv for `lmrelay run <name>`."""
 
     def bind(self, base_url: str) -> str:
         """Write persistent config so agent uses base_url. Return the path written."""
@@ -1649,12 +1649,12 @@ class BaseIntegration(abc.ABC):
 ### 11.2. Claude Code integration
 
 ```python
-# freellama/integrations/claude_code.py
+# lmrelay/integrations/claude_code.py
 import shutil
 from pathlib import Path
 
 # Local imports
-from freellama.integrations.base import BaseIntegration, LaunchSpec
+from lmrelay.integrations.base import BaseIntegration, LaunchSpec
 
 
 class ClaudeCodeIntegration(BaseIntegration):
@@ -1664,7 +1664,7 @@ class ClaudeCodeIntegration(BaseIntegration):
     def prepare_launch(self, user_argv: list[str], base_url: str) -> LaunchSpec:
         env = {
             "ANTHROPIC_BASE_URL": f"{base_url}/anthropic",
-            "ANTHROPIC_API_KEY":  "freellama-stub-token",
+            "ANTHROPIC_API_KEY":  "lmrelay-stub-token",
             # Disable Claude Code's own telemetry & auto-update; we want a clean run.
             "DISABLE_TELEMETRY": "1",
             "DISABLE_AUTOUPDATER": "1",
@@ -1674,7 +1674,7 @@ class ClaudeCodeIntegration(BaseIntegration):
 
     def bind(self, base_url: str) -> str:
         # Optional: write ~/.claude/settings.json with the base URL.
-        # Most users prefer `freellama run claude` over permanent bind.
+        # Most users prefer `lmrelay run claude` over permanent bind.
         path = Path.home() / ".claude" / "settings.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         # ... merge-safe JSON edit, only the env keys, never overwrite hooks/etc ...
@@ -1684,13 +1684,13 @@ class ClaudeCodeIntegration(BaseIntegration):
 ### 11.3. OpenClaw integration
 
 ```python
-# freellama/integrations/openclaw.py
+# lmrelay/integrations/openclaw.py
 import json
 import shutil
 from pathlib import Path
 
 # Local imports
-from freellama.integrations.base import BaseIntegration, LaunchSpec
+from lmrelay.integrations.base import BaseIntegration, LaunchSpec
 
 OPENCLAW_CONFIG_PATH = Path.home() / ".openclaw" / "openclaw.json"
 
@@ -1705,8 +1705,8 @@ class OpenClawIntegration(BaseIntegration):
         # 2. Launch openclaw with our env stub key.
         env = {
             "OPENAI_API_BASE":  f"{base_url}/v1",
-            "OPENAI_API_KEY":   "freellama-stub-token",
-            "OPENROUTER_API_KEY": "freellama-stub-token",
+            "OPENAI_API_KEY":   "lmrelay-stub-token",
+            "OPENROUTER_API_KEY": "lmrelay-stub-token",
         }
         binary = shutil.which("openclaw") or "openclaw"
         return LaunchSpec(env_updates=env, argv=[binary, *user_argv])
@@ -1733,7 +1733,7 @@ class OpenClawIntegration(BaseIntegration):
         for m in ("openrouter/coding", "openrouter/free",
                   "openrouter/fast", "openrouter/quality"):
             defaults["models"].setdefault(m, {"baseUrl": f"{base_url}/v1",
-                                              "apiKey": "freellama-stub-token"})
+                                              "apiKey": "lmrelay-stub-token"})
         # Atomic write
         tmp = OPENCLAW_CONFIG_PATH.with_suffix(".tmp")
         tmp.write_text(json.dumps(config, indent=2))
@@ -1751,7 +1751,7 @@ class OpenClawIntegration(BaseIntegration):
 | `codex` | `~/.codex/config.toml` | OpenAI (Responses API — our `/v1/responses` endpoint or `/v1/chat/completions`) |
 | `gemini` | `~/.gemini/settings.json` with `apiEndpoint` | Google Gemini API — translator added in M3 |
 
-### 11.5. `freellama/cli/cmd_run.py`
+### 11.5. `lmrelay/cli/cmd_run.py`
 
 ```python
 import argparse
@@ -1759,8 +1759,8 @@ import os
 import sys
 
 # Local imports
-from freellama.config import load_config
-from freellama.integrations import (
+from lmrelay.config import load_config
+from lmrelay.integrations import (
     aider, claude_code, codex, continue_, cursor, gemini, lobechat, openclaw,
 )
 
@@ -1777,7 +1777,7 @@ INTEGRATIONS = {
 
 
 def add_parser(sub: argparse._SubParsersAction) -> None:
-    parser = sub.add_parser("run", help="Launch an agent CLI wired to freellama")
+    parser = sub.add_parser("run", help="Launch an agent CLI wired to lmrelay")
     parser.add_argument("agent", choices=sorted(INTEGRATIONS.keys()))
     parser.add_argument("agent_args", nargs=argparse.REMAINDER)
     parser.set_defaults(handler=handle)
@@ -1797,10 +1797,10 @@ def handle(args: argparse.Namespace) -> None:
 ## 12. Watcher
 
 ```python
-# freellama/cli/watcher.py
+# lmrelay/cli/watcher.py
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""freellama-watcher: background probe of head-of-chain. Auto-rotates on failure."""
+"""lmrelay-watcher: background probe of head-of-chain. Auto-rotates on failure."""
 
 import argparse
 import json
@@ -1813,8 +1813,8 @@ from pathlib import Path
 import httpx
 
 # Local imports
-from freellama.config import load_config
-from freellama.logging_setup import setup_logging
+from lmrelay.config import load_config
+from lmrelay.logging_setup import setup_logging
 
 logger = logging.getLogger(__name__)
 
@@ -1851,7 +1851,7 @@ def run_daemon(interval: int):
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
 
-    logger.info(f"freellama-watcher started, interval={interval}s")
+    logger.info(f"lmrelay-watcher started, interval={interval}s")
     while running:
         ok, detail = probe_chat(base_url, config.auth_token)
         if ok:
@@ -1885,7 +1885,7 @@ def save_state(path: Path, state: dict) -> None:
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="freellama-watcher")
+    parser = argparse.ArgumentParser(prog="lmrelay-watcher")
     parser.add_argument("--interval", "-i", type=int, default=60)
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--status", "-s", action="store_true")
@@ -1906,12 +1906,12 @@ if __name__ == "__main__":
 
 ---
 
-## 13. TUI dashboard (`freellama dashboard`)
+## 13. TUI dashboard (`lmrelay dashboard`)
 
 `rich.Live` renders four panels:
 
 ```
-┌── freellama 1.0.0 ──────────────────────────────────────────┐
+┌── lmrelay 1.0.0 ──────────────────────────────────────────┐
 │ Listening on 0.0.0.0:11434 — auth: off                      │
 ├── Providers ────────────────────────┬── Keys ───────────────┤
 │ openrouter      ████████░░  0.83    │ openrouter:  2 / 3 ok │
@@ -1926,7 +1926,7 @@ if __name__ == "__main__":
 └─────────────────────────────────────────────────────────────┘
 ```
 
-Data source — `~/.freellama/events.jsonl` (tailed) plus `health.json`
+Data source — `~/.lmrelay/events.jsonl` (tailed) plus `health.json`
 (re-read every 2 s).
 
 ---
@@ -1936,7 +1936,7 @@ Data source — `~/.freellama/events.jsonl` (tailed) plus `health.json`
 Conforms to `~/.claude/rules/python.md`:
 
 ```python
-# freellama/logging_setup.py
+# lmrelay/logging_setup.py
 import logging
 
 LOGGING = {
@@ -1960,9 +1960,9 @@ def setup_logging(level: str = "INFO") -> None:
 Sample log lines:
 
 ```
-2026-05-18 14:22:11.402 [INFO]: (freellama.server.middleware) 10.0.0.4 POST /api/chat: 200 (1.83s) [req=ab12cd34ef56]
-2026-05-18 14:22:11.405 [WARNING]: (freellama.core.router) router: groq/llama-3.3-70b-versatile key=…f3a2: rate_limit (HTTP 429): rate limited
-2026-05-18 14:22:11.410 [INFO]: (freellama.core.router) router: openrouter/qwen/qwen3-coder:free key=…7b21 succeeded
+2026-05-18 14:22:11.402 [INFO]: (lmrelay.server.middleware) 10.0.0.4 POST /api/chat: 200 (1.83s) [req=ab12cd34ef56]
+2026-05-18 14:22:11.405 [WARNING]: (lmrelay.core.router) router: groq/llama-3.3-70b-versatile key=…f3a2: rate_limit (HTTP 429): rate limited
+2026-05-18 14:22:11.410 [INFO]: (lmrelay.core.router) router: openrouter/qwen/qwen3-coder:free key=…7b21 succeeded
 ```
 
 ---
@@ -1987,11 +1987,11 @@ Sample log lines:
 
 - Routes `/api/chat` (stream + non-stream), `/v1/chat/completions`, `/anthropic/v1/messages`.
 - Mock each upstream via `httpx_mock` — no real network requests.
-- Each test hits one endpoint with one fixture provider response and asserts: status code, headers (`X-Freellama-Request-Id`), response shape.
+- Each test hits one endpoint with one fixture provider response and asserts: status code, headers (`X-LMRelay-Request-Id`), response shape.
 
-### 15.3. e2e tests (opt-in, `pytest -m e2e` + `FREELLAMA_E2E=1`)
+### 15.3. e2e tests (opt-in, `pytest -m e2e` + `LMRELAY_E2E=1`)
 
-- `test_claude_code_launch.py` — spins up `freellama serve` in the background, supplies real keys, runs `freellama run claude --print "hello"` → asserts that a non-empty reply was produced.
+- `test_claude_code_launch.py` — spins up `lmrelay serve` in the background, supplies real keys, runs `lmrelay run claude --print "hello"` → asserts that a non-empty reply was produced.
 - `test_openclaw_launch.py` — same idea for OpenClaw.
 - `test_openwebui_compat.py` — `docker-compose up` with Open WebUI pointed at our `:11434`; a script posts a message and reads back the reply.
 
@@ -2012,7 +2012,7 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -e ".[dev]"
       - run: ruff check .
-      - run: mypy freellama
+      - run: mypy lmrelay
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -2023,7 +2023,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "${{ matrix.python }}" }
       - run: pip install -e ".[dev]"
-      - run: pytest -m "not e2e" --cov=freellama --cov-report=term-missing
+      - run: pytest -m "not e2e" --cov=lmrelay --cov-report=term-missing
 ```
 
 ---
@@ -2036,10 +2036,10 @@ jobs:
 FROM python:3.12-slim
 WORKDIR /opt/app
 COPY pyproject.toml ./
-COPY freellama ./freellama
+COPY lmrelay ./lmrelay
 RUN pip install --no-cache-dir .
 EXPOSE 11434
-CMD ["freellama", "serve"]
+CMD ["lmrelay", "serve"]
 ```
 
 ### 16.2. `docker-compose.yml`
@@ -2052,20 +2052,20 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: freellama
+    image: lmrelay
     container_name: frl_app
     hostname: frl_app
     restart: unless-stopped
     ports:
-      - "${FREELLAMA_PORT:-11434}:11434"
+      - "${LMRELAY_PORT:-11434}:11434"
     env_file:
       - .env
     environment:
-      FREELLAMA_HOST: "0.0.0.0"
-      FREELLAMA_PORT: "11434"
+      LMRELAY_HOST: "0.0.0.0"
+      LMRELAY_PORT: "11434"
       TZ: "${TZ:-UTC}"
     volumes:
-      - ./.freellama:/root/.freellama
+      - ./.lmrelay:/root/.lmrelay
       - /etc/localtime:/etc/localtime:ro
       - /etc/timezone:/etc/timezone:ro
     logging:
@@ -2076,21 +2076,21 @@ services:
     networks: [frl_network]
 
   frl_watcher:
-    image: freellama
+    image: lmrelay
     container_name: frl_watcher
     hostname: frl_watcher
     restart: unless-stopped
     depends_on:
       frl_app:
         condition: service_started
-    command: ["freellama-watcher", "--interval", "60"]
+    command: ["lmrelay-watcher", "--interval", "60"]
     env_file:
       - .env
     environment:
-      FREELLAMA_HOST: "frl_app"
-      FREELLAMA_PORT: "11434"
+      LMRELAY_HOST: "frl_app"
+      LMRELAY_PORT: "11434"
     volumes:
-      - ./.freellama:/root/.freellama
+      - ./.lmrelay:/root/.lmrelay
     networks: [frl_network]
 
 networks:
@@ -2104,7 +2104,7 @@ networks:
 
 ## 17. Distribution
 
-### 17.1. PyPI (`pip install freellama` / `pipx install freellama`)
+### 17.1. PyPI (`pip install lmrelay` / `pipx install lmrelay`)
 
 `pyproject.toml` (Hatchling-style):
 
@@ -2114,7 +2114,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "freellama"
+name = "lmrelay"
 dynamic = ["version"]
 description = "Drop-in Ollama server backed by free cloud LLM tiers."
 readme = "README.md"
@@ -2153,11 +2153,11 @@ dev = ["pytest>=8", "pytest-asyncio>=0.23", "pytest-httpx>=0.30",
 e2e = ["openai>=2", "anthropic>=0.40"]
 
 [project.scripts]
-freellama = "freellama.cli.main:main"
-freellama-watcher = "freellama.cli.watcher:main"
+lmrelay = "lmrelay.cli.main:main"
+lmrelay-watcher = "lmrelay.cli.watcher:main"
 
 [tool.hatch.version]
-path = "freellama/__init__.py"
+path = "lmrelay/__init__.py"
 
 [tool.ruff]
 line-length = 100
@@ -2178,7 +2178,7 @@ markers = ["e2e: real provider keys + real agent install required"]
 
 ### 17.2. Docker (GHCR)
 
-`docker pull ghcr.io/<owner>/freellama:latest`
+`docker pull ghcr.io/<owner>/lmrelay:latest`
 
 Multi-architecture build via `docker buildx` (amd64 + arm64) in the release workflow.
 
@@ -2186,33 +2186,33 @@ Multi-architecture build via `docker buildx` (amd64 + arm64) in the release work
 
 ```bash
 #!/usr/bin/env sh
-# Usage: curl -sSL https://raw.githubusercontent.com/<owner>/freellama/main/install.sh | sh
+# Usage: curl -sSL https://raw.githubusercontent.com/<owner>/lmrelay/main/install.sh | sh
 set -eu
 
 if command -v uv >/dev/null 2>&1; then
-  uv tool install freellama
+  uv tool install lmrelay
 elif command -v pipx >/dev/null 2>&1; then
-  pipx install freellama
+  pipx install lmrelay
 elif command -v pip >/dev/null 2>&1; then
-  pip install --user freellama
+  pip install --user lmrelay
 else
   echo "Error: no uv / pipx / pip found. Install Python 3.11+ first."
   exit 1
 fi
 
-echo "Installed. Run: freellama init"
+echo "Installed. Run: lmrelay init"
 ```
 
 ---
 
 ## 18. Telemetry (opt-in)
 
-Default: **off**. Enabled by `freellama telemetry on` or
-`FREELLAMA_TELEMETRY=on`.
+Default: **off**. Enabled by `lmrelay telemetry on` or
+`LMRELAY_TELEMETRY=on`.
 
 What is sent when it is on:
 - install_uuid (generated once)
-- freellama version
+- lmrelay version
 - OS / python version
 - counters: requests_total, tokens_total, providers_used (names without keys)
 - uptime_hours
@@ -2220,27 +2220,27 @@ What is sent when it is on:
 What is **never** sent:
 - prompts, completions, request-level model IDs, hostnames, IPs, API keys.
 
-Endpoint: `https://t.freellama.dev/v1/beacon` (stub, implemented
+Endpoint: `https://t.lmrelay.dev/v1/beacon` (stub, implemented
 optionally). Banner shown on the first run:
 
 ```
 Telemetry is OFF by default. If you'd like to help, enable it with:
-  freellama telemetry on
+  lmrelay telemetry on
 ```
 
 ---
 
 ## 19. Security
 
-- **`0.0.0.0` by default**: at `freellama serve` startup, if `host == "0.0.0.0"` AND `FREELLAMA_AUTH_TOKEN` is unset, the mandatory banner is printed:
+- **`0.0.0.0` by default**: at `lmrelay serve` startup, if `host == "0.0.0.0"` AND `LMRELAY_AUTH_TOKEN` is unset, the mandatory banner is printed:
   ```
-  ⚠  freellama is listening on 0.0.0.0:11434 without auth.
+  ⚠  lmrelay is listening on 0.0.0.0:11434 without auth.
      Anyone on your LAN can use your provider keys and exhaust your free quotas.
-     Recommended:  export FREELLAMA_AUTH_TOKEN=$(openssl rand -hex 16)
+     Recommended:  export LMRELAY_AUTH_TOKEN=$(openssl rand -hex 16)
      Or bind to localhost only: --host 127.0.0.1
   ```
 - **Auth token**: shared-secret via `Authorization: Bearer <token>`. Enforced on every `/api/* /v1/* /anthropic/v1/*` route. `/health /ready /metrics /docs` are always open.
-- **CORS**: `*` by default — for compatibility with browser WebUIs; documented `FREELLAMA_CORS_ORIGINS` for override.
+- **CORS**: `*` by default — for compatibility with browser WebUIs; documented `LMRELAY_CORS_ORIGINS` for override.
 - **Keys in logs**: full keys are never logged — only `…f3a2` (last 4 characters).
 - **`/etc/hosts` check in doctor**: if anyone has rewritten `api.openai.com` / `openrouter.ai` in the hosts file, `doctor` will report it loudly.
 - **`gitleaks.toml`** in the repo — pre-commit hook checks that any `OPENROUTER_API_KEY=` in a commit has a value from the allowlist (stub-token / documentation).
@@ -2250,7 +2250,7 @@ Telemetry is OFF by default. If you'd like to help, enable it with:
 ## 20. Trademarks / license
 
 - **License**: MIT — simple, hassle-free for libraries / CLIs.
-- **"Ollama" is a trademark of Ollama Inc.** Use in the README/description **within** "compatible with the Ollama API" / "drop-in replacement" is fair use, not infringement. Do not use the name as the organization/package/domain/logo name. Our name `freellama` is derivative, not identical.
+- **"Ollama" is a trademark of Ollama Inc.** Use in the README/description **within** "compatible with the Ollama API" / "drop-in replacement" is fair use, not infringement. Do not use the name as the organization/package/domain/logo name. Our name `lmrelay` is derivative, not identical.
 - **"Llama" is a trademark of Meta Platforms.** It appears inside our name. The risk is low (dozens of FOSS projects use the llama prefix — `llama.cpp`, `llamafile`, `llama-index`, `ollama` — without anyone receiving a C&D). To be safe: the README states "not affiliated with Meta or Ollama Inc." in the footer.
 - **"Claude", "OpenAI", "Anthropic", "Groq", "NVIDIA", "HuggingFace", "Cerebras", "Cloudflare"** are trademarks of the respective companies. Used solely to describe compatibility.
 
@@ -2264,13 +2264,13 @@ sequence for a single developer).
 
 | Week | Artifact | Definition of Done |
 |---|---|---|
-| 1 | M0 skeleton | `pip install -e .` works; `freellama --help` responds; CI is green (no tests yet). |
-| 2 | M1 first provider + Ollama protocol | `freellama serve` starts; OpenRouter chat streaming through `/api/chat` works; Open WebUI can see our catalog. |
-| 3 | M2.1 the remaining six providers | all seven providers load; `freellama keys`/`list` shows the catalog; `bench` runs. |
+| 1 | M0 skeleton | `pip install -e .` works; `lmrelay --help` responds; CI is green (no tests yet). |
+| 2 | M1 first provider + Ollama protocol | `lmrelay serve` starts; OpenRouter chat streaming through `/api/chat` works; Open WebUI can see our catalog. |
+| 3 | M2.1 the remaining six providers | all seven providers load; `lmrelay keys`/`list` shows the catalog; `bench` runs. |
 | 4 | M2.2 OpenAI protocol + multi-key + failover | `/v1/chat/completions` works; `OPENROUTER_API_KEY_2/3` parsed and rotated; failover between providers verified end-to-end. |
-| 5 | M3 Anthropic + Claude Code / OpenClaw | `freellama run claude` opens a session; `freellama run openclaw` starts the gateway. |
-| 6 | M4.1 embed + vision + watcher | `/api/embed` works; `freellama-watcher` daemon is stable. |
-| 7 | M4.2 telemetry + dashboard + docs | `freellama telemetry`, `freellama dashboard`; `docs/` filled in. |
+| 5 | M3 Anthropic + Claude Code / OpenClaw | `lmrelay run claude` opens a session; `lmrelay run openclaw` starts the gateway. |
+| 6 | M4.1 embed + vision + watcher | `/api/embed` works; `lmrelay-watcher` daemon is stable. |
+| 7 | M4.2 telemetry + dashboard + docs | `lmrelay telemetry`, `lmrelay dashboard`; `docs/` filled in. |
 | 8 | Release v1.0.0 | PyPI + GHCR multi-arch image + README + changelog + tag. |
 
 ---
@@ -2301,9 +2301,9 @@ sequence for a single developer).
 
 ## 23. Open questions (reserve list — decide before M3)
 
-1. **`/v1/responses` (OpenAI Responses API)** — do we need a translator at M3 (if we want `freellama run codex` with its native Responses shape), or is converting codex requests into `/v1/chat/completions` enough?
+1. **`/v1/responses` (OpenAI Responses API)** — do we need a translator at M3 (if we want `lmrelay run codex` with its native Responses shape), or is converting codex requests into `/v1/chat/completions` enough?
 2. **Files / attachments** — do we support `multipart/form-data` for vision (image upload), or only base64-inline in content blocks?
-3. **Auto-migrate Ollama**: do we auto-migrate **at `freellama serve` startup** (with confirmation), or only on an explicit `freellama migrate-ollama` command?
+3. **Auto-migrate Ollama**: do we auto-migrate **at `lmrelay serve` startup** (with confirmation), or only on an explicit `lmrelay migrate-ollama` command?
 4. **TUI Dashboard as daemon** or only foreground? Can it be launched as a background service?
 5. **Provider-specific config** — should we expose tunables in `.env` (`OPENROUTER_BASE_URL=` for a self-hosted OR) or hard-pin them?
 6. **Healthcheck endpoint** — what counts as "ready"? "at least one valid key" / "at least one non-cooling provider" / "catalog loaded"? Each option implies a different behaviour for `docker-compose depends_on` healthchecks.

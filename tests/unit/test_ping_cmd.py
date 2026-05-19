@@ -6,14 +6,14 @@ from collections.abc import AsyncIterator
 
 import pytest
 
-from freellama.cli.cmd_ping import (
+from lmrelay.cli.cmd_ping import (
     collect_first_chunk,
     inspect_provider,
     probe_provider,
 )
-from freellama.core.errors import CanonicalError, ErrorClass
-from freellama.core.keys import KeyRing
-from freellama.core.types import ChatRequest, ChatResponseChunk
+from lmrelay.core.errors import CanonicalError, ErrorClass
+from lmrelay.core.keys import KeyRing
+from lmrelay.core.types import ChatRequest, ChatResponseChunk
 
 
 class FakeProvider:
