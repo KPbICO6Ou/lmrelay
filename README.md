@@ -1,7 +1,7 @@
 # freellama
 
 > One local endpoint, three protocols (Ollama / OpenAI / Anthropic),
-> seven free LLM providers, zero configuration after install.
+> eight free LLM providers, zero configuration after install.
 
 `freellama` is a drop-in replacement for the Ollama daemon on port `11434`.
 It speaks three wire protocols on the same port:
@@ -10,20 +10,23 @@ It speaks three wire protocols on the same port:
 - **OpenAI** `/v1/*` (so Aider, Continue, Cursor, OpenClaw, Codex just work),
 - **Anthropic** `/anthropic/v1/messages` (so Claude Code just works).
 
-Every request is routed across **seven free-tier cloud providers** —
-OpenRouter, Groq, NVIDIA NIM, HuggingFace, Cerebras, Cloudflare Workers AI, and
-a local Ollama you may already have — with automatic failover, per-(provider,
-key) cooldown matrix, health-sorted candidate chains, and multi-key rotation.
+Every request is routed across **eight free-tier cloud providers** —
+OpenRouter, Groq, NVIDIA NIM, HuggingFace, Cerebras, Cloudflare Workers AI,
+Google Gemini, and a local Ollama you may already have — with automatic
+failover, per-(provider, key) cooldown matrix, health-sorted candidate
+chains, and multi-key rotation.
 
 ## Install
 
 ```sh
-pipx install freellama
-# or
-pip install freellama
-# or
-curl -sSL https://raw.githubusercontent.com/freellama/freellama/main/install.sh | sh
+pipx install freellama        # recommended for end users
+pip install freellama         # if pipx is unavailable
+uv tool install freellama     # if you prefer uv
 ```
+
+Developing freellama itself? `make install` creates `.venv` and
+installs the package with dev extras; `make check` runs ruff + mypy +
+pytest. See all targets with `make`.
 
 ## Quickstart
 
@@ -52,6 +55,7 @@ freellama bind continue
 | HuggingFace Router | ✓    | ✓      | partial | ✓   | —      | partial   |
 | Cerebras           | ✓    | ✓      | ✓     | —     | —      | ✓         |
 | Cloudflare WAI     | ✓    | ✓      | —     | ✓     | —      | partial   |
+| Gemini             | ✓    | ✓      | ✓     | ✓     | ✓      | ✓         |
 | Local Ollama       | ✓    | ✓      | ✓     | ✓     | ✓      | via format=json |
 
 ## Virtual aliases
@@ -70,9 +74,11 @@ Instead of typing a full model id, use:
 ```
 freellama init           Interactive wizard: write ~/.freellama/.env
 freellama serve          Run the gateway
+freellama reload         Re-read freellama.toml + .env without restart
 freellama keys           Show recognised provider keys and health
 freellama list           List available models (per provider / alias)
 freellama doctor         Pre-flight checks (--claude / --openclaw)
+freellama ping           List providers (enabled/disabled) + tiny pong probe
 freellama audit-models   Probe each model with each key
 freellama bench          Benchmark p50/p95 latency per provider
 freellama run <agent>    Launch claude / openclaw / codex / gemini / ...
@@ -82,6 +88,135 @@ freellama telemetry      on / off / status
 freellama dashboard      TUI live dashboard
 freellama-watcher        Background head-of-chain probe (separate binary)
 ```
+
+## Configuration (freellama.toml)
+
+freellama looks for a TOML config in two well-known locations:
+
+1. `./freellama.toml` — when running from a checkout (already in `.gitignore`).
+2. `~/.freellama/freellama.toml` — when installed via pipx / pip / docker.
+
+Process env vars take precedence over values in the file, so Docker /
+systemd / CI can override without editing it. See
+[`freellama.toml.example`](./freellama.toml.example) for the full
+schema. Each provider gets its own section and one
+`[[provider.X.keys]]` block per credential:
+
+```toml
+[server]
+host       = "0.0.0.0"
+port       = 11434
+log_level  = "INFO"
+
+[runtime]
+disabled_providers = ["cloudflare_wai"]
+
+[provider.openrouter]
+[[provider.openrouter.keys]]
+api_key = "sk-or-v1-..."
+label   = "personal"
+
+[[provider.openrouter.keys]]
+api_key = "sk-or-v1-..."
+label   = "work"
+```
+
+### Per-key model filter
+
+Each `[[provider.X.keys]]` block optionally takes a `models = [...]`
+list of fnmatch globs. The router only routes a `(provider, key,
+model)` triple through this key if at least one pattern matches the
+resolved model id. Missing or empty → no filter. Useful when one key
+has a quota only for a model family, or when different keys belong to
+different paid sub-accounts:
+
+```toml
+[[provider.openrouter.keys]]
+api_key = "sk-or-v1-aaa"
+label   = "free-tier"
+models  = ["*:free"]              # only OpenRouter free models
+
+[[provider.openrouter.keys]]
+api_key = "sk-or-v1-bbb"
+label   = "work-paid"
+# no `models` → this key handles everything else
+```
+
+`freellama keys` shows the filter in the `models` column.
+
+### Free vs paid models per provider
+
+By default each provider exposes only its **free-tier** models. Opt
+into paid models with `include_paid = true`, cherry-pick specific
+paid models with `include_extra`, or hide individual ones with
+`exclude`:
+
+```toml
+[provider.openrouter]
+include_paid  = false                       # default — free models only
+include_extra = ["openai/gpt-4o-mini"]      # let one paid model through
+exclude       = ["meta-llama/llama-3.2-1b:free"]
+```
+
+All four fields are optional. `include_extra` and `exclude` are
+`fnmatch` globs (`*` matches anything). `exclude` wins over the
+others. Only OpenRouter currently surfaces mixed free/paid tiers
+— the rest of the providers tag their catalogs as `free` by default.
+Use `freellama reload` after editing the file.
+
+### Enabling and disabling providers
+
+A provider is **enabled** when:
+
+- at least one of its `<PROVIDER>_API_KEY[_N]` env vars is set OR its
+  `[provider.X]` section in `freellama.toml` carries at least one
+  `[[provider.X.keys]]` block, AND
+- its name does not appear in `FREELLAMA_DISABLED_PROVIDERS` (or the
+  TOML `runtime.disabled_providers` list).
+
+`freellama ping` prints the per-provider on/off table and, unless you
+pass `--no-probe`, sends a 4-token `Reply with one word: pong` request to
+the first model in each enabled provider's catalog to verify it is
+actually reachable:
+
+```sh
+freellama ping                       # full table + live probes
+freellama ping --no-probe            # just list status, no network calls
+freellama ping --provider groq       # narrow to one provider
+freellama ping --json
+```
+
+To temporarily disable a provider without removing its key:
+
+```sh
+FREELLAMA_DISABLED_PROVIDERS=cloudflare_wai,huggingface freellama serve
+```
+
+Disabled providers are dropped from `app.state.providers` at startup, so
+the router never picks them.
+
+### Reload
+
+After editing the file on a running gateway, hot-reload without restart:
+
+```sh
+freellama reload                       # local instance
+sudo systemctl reload freellama        # systemd-managed
+docker compose exec frl_app freellama reload
+```
+
+Reload re-reads `freellama.toml` + `.env`, rebuilds the key ring and
+the active provider list, and clears the cooldown matrix. Host/port
+stay bound until a full restart.
+
+## Deploying
+
+- **systemd**: see [`deploy/systemd/`](./deploy/systemd/) and
+  [`deploy/README.md`](./deploy/README.md) for unit files and the
+  install procedure (system account, `WorkingDirectory`,
+  `ExecReload`).
+- **Docker**: `docker compose up -d`. Drop your `freellama.toml` into
+  `./.freellama/freellama.toml` (mounted at `/root/.freellama`).
 
 ## Multi-key rotation
 

@@ -32,14 +32,11 @@ class HuggingFaceProvider(BaseProvider):
     name = "huggingface"
 
     def __init__(self, http: httpx.AsyncClient):
+        super().__init__()
         self.http = http
-        self.catalog: list[dict] = []
 
     def supports(self, capability: str) -> bool:
         return capability in {"chat", "stream", "tools", "embed", "json"}
-
-    def list_models(self) -> list[dict]:
-        return list(self.catalog)
 
     async def refresh_catalog(self, api_key: str) -> None:
         try:
@@ -53,7 +50,7 @@ class HuggingFaceProvider(BaseProvider):
         if response.status_code != 200:
             raise classify_http_error(response, self.name)
         data = response.json().get("data", [])
-        self.catalog = list(data)
+        self.catalog = [{**m, "tier": "free"} for m in data]
 
     async def stream_chat(
         self,

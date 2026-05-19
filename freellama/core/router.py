@@ -29,19 +29,26 @@ def build_candidate_chain(
     key_ring: KeyRing,
     capability_required: str,
 ) -> list[tuple[str, str, str]]:
-    """Resolve model_name to a list of (provider, key, provider_model_id) triples."""
+    """Resolve model_name to a list of (provider, key, provider_model_id) triples.
+
+    Triples are filtered by:
+      - provider.supports(capability_required)
+      - the key's models_allow glob list (if non-empty)
+    """
     chain: list[tuple[str, str, str]] = []
     seen: set[tuple[str, str, str]] = set()
     for provider_name, provider_model_id in resolve_model_name(model_name, providers):
         provider = providers.get(provider_name)
         if provider is None or not provider.supports(capability_required):
             continue
-        for key in key_ring.get(provider_name):
-            entry = (provider_name, key, provider_model_id)
-            if entry in seen:
+        for entry in key_ring.get_entries(provider_name):
+            if not entry.allows_model(provider_model_id):
                 continue
-            seen.add(entry)
-            chain.append(entry)
+            triple = (provider_name, entry.api_key, provider_model_id)
+            if triple in seen:
+                continue
+            seen.add(triple)
+            chain.append(triple)
     return chain
 
 

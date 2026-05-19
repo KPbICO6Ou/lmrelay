@@ -17,6 +17,8 @@ from freellama.cli import (
     cmd_keys,
     cmd_list,
     cmd_migrate_ollama,
+    cmd_ping,
+    cmd_reload,
     cmd_run,
     cmd_serve,
     cmd_telemetry,
@@ -33,9 +35,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     cmd_init.add_parser(sub)
     cmd_serve.add_parser(sub)
+    cmd_reload.add_parser(sub)
     cmd_keys.add_parser(sub)
     cmd_list.add_parser(sub)
     cmd_doctor.add_parser(sub)
+    cmd_ping.add_parser(sub)
     cmd_audit.add_parser(sub)
     cmd_bench.add_parser(sub)
     cmd_run.add_parser(sub)

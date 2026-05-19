@@ -36,15 +36,12 @@ class CloudflareWaiProvider(BaseProvider):
     name = "cloudflare_wai"
 
     def __init__(self, http: httpx.AsyncClient):
+        super().__init__()
         self.http = http
-        self.catalog: list[dict] = []
         self._account_id: str | None = os.getenv("CLOUDFLARE_ACCOUNT_ID") or None
 
     def supports(self, capability: str) -> bool:
         return capability in {"chat", "stream", "embed", "json"}
-
-    def list_models(self) -> list[dict]:
-        return list(self.catalog)
 
     def _require_account(self) -> str:
         account = self._account_id or os.getenv("CLOUDFLARE_ACCOUNT_ID")
@@ -74,7 +71,10 @@ class CloudflareWaiProvider(BaseProvider):
         if response.status_code != 200:
             raise classify_http_error(response, self.name)
         result = response.json().get("result", []) or []
-        self.catalog = [{"id": m.get("name"), "description": m.get("description", "")} for m in result if m.get("name")]
+        self.catalog = [
+            {"id": m.get("name"), "description": m.get("description", ""), "tier": "free"}
+            for m in result if m.get("name")
+        ]
 
     async def stream_chat(
         self,

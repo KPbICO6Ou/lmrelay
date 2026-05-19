@@ -10,6 +10,7 @@
 | HuggingFace Router | ✓    | ✓      | partial | ✓   | —      | partial   |
 | Cerebras           | ✓    | ✓      | ✓     | —     | —      | ✓         |
 | Cloudflare WAI     | ✓    | ✓      | —     | ✓     | —      | partial   |
+| Gemini             | ✓    | ✓      | ✓     | ✓     | ✓      | ✓         |
 | Local Ollama       | ✓    | ✓      | ✓     | ✓     | ✓      | via format=json |
 
 ## Endpoints
@@ -22,6 +23,7 @@
 | HuggingFace Router | `https://router.huggingface.co/v1`                                  |
 | Cerebras           | `https://api.cerebras.ai/v1`                                        |
 | Cloudflare WAI     | `https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1`  |
+| Gemini             | `https://generativelanguage.googleapis.com/v1beta/openai`            |
 | Local Ollama       | `OLLAMA_BACKEND_URL` (default `http://127.0.0.1:11435` after migrate) |
 
 ## Env vars
@@ -34,6 +36,7 @@ HUGGINGFACE_API_KEY[_N]
 CEREBRAS_API_KEY[_N]
 CLOUDFLARE_WAI_API_KEY[_N]
 CLOUDFLARE_ACCOUNT_ID      # required for Cloudflare WAI
+GEMINI_API_KEY[_N]         # Google AI Studio key (free tier)
 OLLAMA_BACKEND_URL         # presence registers Ollama as backend
 ```
 

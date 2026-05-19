@@ -32,36 +32,41 @@ APP_HEADERS = {
 }
 
 
-def is_free_model(model: dict) -> bool:
-    model_id = model.get("id", "")
+def classify_tier(model: dict) -> str:
+    """Return 'free' or 'paid' for an OpenRouter model based on pricing.
+
+    The OR /models response carries pricing.prompt as a string-encoded
+    price-per-token. `0` means free; anything else means paid. We treat
+    a missing / unparseable price as paid, defensively. Models whose id
+    ends in `:free` are accepted as free even when pricing is absent —
+    OR sometimes ships free variants without a pricing block.
+    """
     pricing = (model.get("pricing") or {})
     prompt_price = pricing.get("prompt")
     if prompt_price is not None:
         try:
             if float(prompt_price) == 0:
-                return True
+                return "free"
+            return "paid"
         except (TypeError, ValueError):
             pass
-    return ":free" in model_id
+    return "free" if ":free" in (model.get("id") or "") else "paid"
 
 
-def model_supports_vision(model: dict) -> bool:
-    modalities = (model.get("architecture") or {}).get("input_modalities") or []
-    return "image" in modalities or "vision" in model.get("id", "").lower()
+def is_free_model(model: dict) -> bool:
+    """Kept for backwards compatibility / direct callers — tier classifier."""
+    return classify_tier(model) == "free"
 
 
 class OpenRouterProvider(BaseProvider):
     name = "openrouter"
 
     def __init__(self, http: httpx.AsyncClient):
+        super().__init__()
         self.http = http
-        self.catalog: list[dict] = []
 
     def supports(self, capability: str) -> bool:
         return capability in {"chat", "stream", "tools", "embed", "vision", "json"}
-
-    def list_models(self) -> list[dict]:
-        return list(self.catalog)
 
     async def refresh_catalog(self, api_key: str) -> None:
         try:
@@ -75,7 +80,12 @@ class OpenRouterProvider(BaseProvider):
         if response.status_code != 200:
             raise classify_http_error(response, self.name)
         data = response.json().get("data", [])
-        self.catalog = [m for m in data if is_free_model(m)]
+        tagged: list[dict] = []
+        for raw in data:
+            entry = dict(raw)
+            entry["tier"] = classify_tier(raw)
+            tagged.append(entry)
+        self.catalog = tagged
 
     async def stream_chat(
         self,

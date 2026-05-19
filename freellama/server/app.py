@@ -23,6 +23,7 @@ from freellama.providers.registry import build_providers, refresh_all_catalogs
 from freellama.server import errors as error_handlers
 from freellama.server import (
     middleware,
+    routes_admin,
     routes_anthropic,
     routes_health,
     routes_ollama,
@@ -39,6 +40,12 @@ async def lifespan(app: FastAPI):
 
     http_client = httpx.AsyncClient(timeout=config.request_timeout)
     providers = build_providers(http_client)
+    if config.disabled_providers:
+        skipped = sorted(name for name in providers if name in config.disabled_providers)
+        for name in skipped:
+            providers.pop(name, None)
+        if skipped:
+            logger.info(f"disabled providers (FREELLAMA_DISABLED_PROVIDERS): {', '.join(skipped)}")
     key_ring = KeyRing.from_env()
 
     app.state.config    = config
@@ -53,7 +60,7 @@ async def lifespan(app: FastAPI):
         for provider_name, provider in providers.items():
             cached = app.state.catalog.get_provider_models(provider_name)
             if cached:
-                provider.catalog = cached  # type: ignore[attr-defined]
+                provider.catalog = cached
 
     logger.info(f"freellama {__version__} starting on {config.host}:{config.port}")
     logger.info(f"providers with keys: {key_ring.providers_with_keys()}")
@@ -122,6 +129,7 @@ def build_app() -> FastAPI:
     error_handlers.register(app)
 
     app.include_router(routes_health.router)
+    app.include_router(routes_admin.router, prefix="/admin")
     app.include_router(routes_ollama.router, prefix="/api")
     app.include_router(routes_openai.router, prefix="/v1")
     app.include_router(routes_anthropic.router, prefix="/anthropic/v1")

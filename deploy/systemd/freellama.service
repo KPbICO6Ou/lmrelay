@@ -1,0 +1,42 @@
+[Unit]
+Description=freellama gateway — drop-in Ollama server backed by free cloud LLM tiers
+Documentation=https://github.com/KPbICO6Ou/freellama
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=freellama
+Group=freellama
+WorkingDirectory=/var/lib/freellama
+
+# Where freellama keeps health.json, catalog.json, watcher.json, events.jsonl.
+Environment=FREELLAMA_HOME=/var/lib/freellama
+# Place your freellama.toml at /var/lib/freellama/freellama.toml.
+# Optional env file (overrides toml; useful for sensitive tokens):
+EnvironmentFile=-/etc/freellama/freellama.env
+
+ExecStart=/usr/local/bin/freellama serve
+# `freellama reload` posts to /admin/reload of the running daemon.
+ExecReload=/usr/local/bin/freellama reload
+
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+# Hardening — adjust if you need wider FS access.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/freellama
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target

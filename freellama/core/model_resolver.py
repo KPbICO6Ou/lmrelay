@@ -27,6 +27,15 @@ OLLAMA_STYLE_MAP: dict[str, list[str]] = {
     "gemma2":      ["google/gemma-2-9b-it:free", "gemma2-9b-it"],
     "phi3":        ["microsoft/phi-3-mini-128k-instruct:free"],
     "llava":       ["llava-hf/llava-1.5-7b-hf"],
+    "gemini":          ["gemini-3-flash", "gemini-3-flash-preview",
+                        "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"],
+    "gemini-flash":    ["gemini-3-flash", "gemini-3-flash-preview",
+                        "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"],
+    "gemini-pro":      ["gemini-3-pro", "gemini-2.5-pro"],
+    "gemini-3":        ["gemini-3-pro", "gemini-3-flash", "gemini-3-flash-preview"],
+    "gemini-2.5":      ["gemini-2.5-pro", "gemini-2.5-flash"],
+    "gemini-2.0":      ["gemini-2.0-flash"],
+    "gemini-1.5":      ["gemini-1.5-pro", "gemini-1.5-flash"],
 }
 
 

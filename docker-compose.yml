@@ -10,13 +10,17 @@ services:
     restart: unless-stopped
     ports:
       - "${FREELLAMA_PORT:-11434}:11434"
+    # .env is optional — toml-only setups can omit it.
     env_file:
       - .env
     environment:
       FREELLAMA_HOST: "0.0.0.0"
       FREELLAMA_PORT: "11434"
+      FREELLAMA_HOME: "/root/.freellama"
       TZ: "${TZ:-UTC}"
     volumes:
+      # Put your freellama.toml into ./.freellama/freellama.toml on the host.
+      # After editing it run:  docker compose exec frl_app freellama reload
       - ./.freellama:/root/.freellama
       - /etc/localtime:/etc/localtime:ro
       - /etc/timezone:/etc/timezone:ro

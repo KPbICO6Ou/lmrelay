@@ -6,6 +6,7 @@ import abc
 from collections.abc import AsyncIterator
 
 # Local imports
+from freellama.core.provider_filter import ProviderFilter
 from freellama.core.types import (
     ChatRequest,
     ChatResponseChunk,
@@ -15,13 +16,30 @@ from freellama.core.types import (
 
 
 class BaseProvider(abc.ABC):
-    """One provider = one upstream HTTP API. Pure adapter — no failover logic."""
+    """One provider = one upstream HTTP API. Pure adapter — no failover logic.
+
+    `catalog` holds the raw upstream catalog (annotated with `tier`).
+    `list_models()` returns the subset that `filter.allows()` keeps —
+    this is what the router and CLI see. Subclasses populate
+    `self.catalog` in `refresh_catalog` and can leave `list_models`
+    untouched; the default implementation does the right thing.
+    """
 
     name: str = "base"
 
-    @abc.abstractmethod
+    def __init__(self) -> None:
+        self.catalog: list[dict] = []
+        self.filter: ProviderFilter = ProviderFilter()
+
+    def set_filter(self, filter_: ProviderFilter) -> None:
+        self.filter = filter_
+
     def list_models(self) -> list[dict]:
-        """Return cached list of free models. Refresh via `refresh_catalog`."""
+        return [m for m in self.catalog if self.filter.allows(m)]
+
+    def list_all_models(self) -> list[dict]:
+        """Raw catalog without the filter — used by `freellama list --all`."""
+        return list(self.catalog)
 
     async def refresh_catalog(self, api_key: str) -> None:
         """Fetch the current free-tier catalog from upstream."""

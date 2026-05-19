@@ -21,3 +21,17 @@ CATALOG_PATH   = FREELLAMA_HOME / "catalog.json"
 EVENTS_PATH    = FREELLAMA_HOME / "events.jsonl"
 WATCHER_PATH   = FREELLAMA_HOME / "watcher.json"
 TELEMETRY_PATH = FREELLAMA_HOME / "telemetry.json"
+
+TOML_CONFIG_NAME = "freellama.toml"
+LOCAL_TOML_PATH  = Path.cwd() / TOML_CONFIG_NAME
+HOME_TOML_PATH   = FREELLAMA_HOME / TOML_CONFIG_NAME
+
+
+def find_toml_config() -> Path | None:
+    """Return the first freellama.toml found in CWD, then in FREELLAMA_HOME."""
+    cwd_candidate = Path.cwd() / TOML_CONFIG_NAME
+    if cwd_candidate.exists():
+        return cwd_candidate
+    if HOME_TOML_PATH.exists():
+        return HOME_TOML_PATH
+    return None

@@ -54,15 +54,12 @@ class OllamaBackendProvider(BaseProvider):
     name = "ollama_backend"
 
     def __init__(self, http: httpx.AsyncClient):
+        super().__init__()
         self.http = http
-        self.catalog: list[dict] = []
         self.base_url = os.getenv("OLLAMA_BACKEND_URL") or "http://127.0.0.1:11435"
 
     def supports(self, capability: str) -> bool:
         return capability in {"chat", "stream", "tools", "embed", "vision", "json"}
-
-    def list_models(self) -> list[dict]:
-        return list(self.catalog)
 
     async def refresh_catalog(self, api_key: str) -> None:
         try:
@@ -75,7 +72,10 @@ class OllamaBackendProvider(BaseProvider):
             self.catalog = []
             return
         models = response.json().get("models", [])
-        self.catalog = [{"id": m.get("name"), "context_length": m.get("context_length", 0)} for m in models if m.get("name")]
+        self.catalog = [
+            {"id": m.get("name"), "context_length": m.get("context_length", 0), "tier": "free"}
+            for m in models if m.get("name")
+        ]
 
     async def stream_chat(
         self,

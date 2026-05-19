@@ -53,3 +53,10 @@ def test_ollama_backend_url_adds_empty_key():
     env = {"OLLAMA_BACKEND_URL": "http://127.0.0.1:11435"}
     ring = KeyRing.from_env(env=env)
     assert ring.get("ollama_backend") == [""]
+
+
+def test_gemini_key_is_recognised():
+    env = {"GEMINI_API_KEY": "AIzaPrimary", "GEMINI_API_KEY_2": "AIzaSecondary"}
+    ring = KeyRing.from_env(env=env)
+    assert "gemini" in ring.providers_with_keys()
+    assert ring.get("gemini") == ["AIzaPrimary", "AIzaSecondary"]
