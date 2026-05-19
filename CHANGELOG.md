@@ -121,7 +121,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pip install lmrelay` / `uv tool install lmrelay`. The README
   now points to those directly.
 
-## [0.0.1] - 2026-05-18
+## [0.0.0] - 2026-05-18 (as `freellama`)
 
 ### Added
 - Drop-in Ollama-compatible server on port 11434

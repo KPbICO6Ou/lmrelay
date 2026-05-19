@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""lmrelay — drop-in Ollama server backed by free cloud LLM tiers."""
+"""lmrelay — local LLM-aware balancer / gateway."""
 
-__version__ = "0.0.1"
+__version__ = "0.0.0"
