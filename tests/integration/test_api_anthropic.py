@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Anthropic /v1/messages against a stub provider."""
 
-from freellama.core.types import ChatResponseChunk
+from lmrelay.core.types import ChatResponseChunk
 
 
 def test_messages_non_streaming(client):

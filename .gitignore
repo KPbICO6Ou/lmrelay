@@ -1,6 +1,6 @@
-# Local freellama config — never commit your keys.
-freellama.toml
-!freellama.toml.example
+# Local lmrelay config — never commit your keys.
+lmrelay.toml
+!lmrelay.toml.example
 
 .idea/
 .vscode/

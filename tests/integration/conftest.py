@@ -6,11 +6,11 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from freellama.core.cooldown import CooldownMatrix
-from freellama.core.health import HealthTracker
-from freellama.core.keys import KeyRing
-from freellama.core.types import ChatResponseChunk, EmbeddingResponse
-from freellama.providers.base import BaseProvider
+from lmrelay.core.cooldown import CooldownMatrix
+from lmrelay.core.health import HealthTracker
+from lmrelay.core.keys import KeyRing
+from lmrelay.core.types import ChatResponseChunk, EmbeddingResponse
+from lmrelay.providers.base import BaseProvider
 
 
 class StubProvider(BaseProvider):
@@ -44,11 +44,11 @@ def stub_provider():
 @pytest.fixture
 def client(stub_provider, monkeypatch, tmp_path):
     """Build the FastAPI app, replace providers with a single stub."""
-    monkeypatch.setenv("FREELLAMA_HOME", str(tmp_path))
+    monkeypatch.setenv("LMRELAY_HOME", str(tmp_path))
     monkeypatch.setenv("OPENROUTER_API_KEY", "key-1")
-    monkeypatch.delenv("FREELLAMA_TOKEN", raising=False)
+    monkeypatch.delenv("LMRELAY_TOKEN", raising=False)
 
-    from freellama.server.app import build_app
+    from lmrelay.server.app import build_app
     app = build_app()
 
     with TestClient(app) as tc:

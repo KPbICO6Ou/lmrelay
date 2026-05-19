@@ -6,13 +6,13 @@ import json
 
 import pytest
 
-from freellama.core.types import ChatResponseChunk
-from freellama.translators.canonical_to_ollama import (
+from lmrelay.core.types import ChatResponseChunk
+from lmrelay.translators.canonical_to_ollama import (
     aggregate_chat_response,
     chunk_to_ollama_payload,
     format_chat_stream,
 )
-from freellama.translators.ollama_to_canonical import (
+from lmrelay.translators.ollama_to_canonical import (
     translate_chat_request,
     translate_embed_request,
     translate_format,

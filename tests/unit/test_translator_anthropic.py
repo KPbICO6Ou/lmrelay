@@ -5,12 +5,12 @@
 
 import pytest
 
-from freellama.core.types import ChatResponseChunk
-from freellama.translators.anthropic_to_canonical import (
+from lmrelay.core.types import ChatResponseChunk
+from lmrelay.translators.anthropic_to_canonical import (
     translate_chat_request,
     translate_content_blocks,
 )
-from freellama.translators.canonical_to_anthropic import (
+from lmrelay.translators.canonical_to_anthropic import (
     aggregate_messages_response,
     format_messages_stream,
     map_finish_reason,

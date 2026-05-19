@@ -5,7 +5,7 @@
 import textwrap
 from pathlib import Path
 
-from freellama.core.keys import KeyRing, merge_keys
+from lmrelay.core.keys import KeyRing, merge_keys
 
 
 def write(path: Path, text: str) -> None:
@@ -22,8 +22,8 @@ def test_merge_keys_drops_empty():
 
 def test_from_env_picks_up_toml_keys(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("FREELLAMA_HOME", str(tmp_path / "home"))
-    write(tmp_path / "freellama.toml", """
+    monkeypatch.setenv("LMRELAY_HOME", str(tmp_path / "home"))
+    write(tmp_path / "lmrelay.toml", """
         [provider.openrouter]
         [[provider.openrouter.keys]]
         api_key = "or-toml-1"
@@ -44,8 +44,8 @@ def test_from_env_picks_up_toml_keys(tmp_path, monkeypatch):
 
 def test_env_keys_extend_toml_keys(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("FREELLAMA_HOME", str(tmp_path / "home"))
-    write(tmp_path / "freellama.toml", """
+    monkeypatch.setenv("LMRELAY_HOME", str(tmp_path / "home"))
+    write(tmp_path / "lmrelay.toml", """
         [provider.openrouter]
         [[provider.openrouter.keys]]
         api_key = "or-toml"
@@ -57,9 +57,9 @@ def test_env_keys_extend_toml_keys(tmp_path, monkeypatch):
 
 def test_cloudflare_account_id_from_toml(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("FREELLAMA_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("LMRELAY_HOME", str(tmp_path / "home"))
     monkeypatch.delenv("CLOUDFLARE_ACCOUNT_ID", raising=False)
-    write(tmp_path / "freellama.toml", """
+    write(tmp_path / "lmrelay.toml", """
         [provider.cloudflare_wai]
         account_id = "acc-1"
         [[provider.cloudflare_wai.keys]]
@@ -73,9 +73,9 @@ def test_cloudflare_account_id_from_toml(tmp_path, monkeypatch):
 
 def test_ollama_backend_url_from_toml(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("FREELLAMA_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("LMRELAY_HOME", str(tmp_path / "home"))
     monkeypatch.delenv("OLLAMA_BACKEND_URL", raising=False)
-    write(tmp_path / "freellama.toml", """
+    write(tmp_path / "lmrelay.toml", """
         [provider.ollama_backend]
         base_url = "http://10.0.0.7:11435"
     """)

@@ -11,10 +11,10 @@ import pytest
 
 @pytest.fixture
 def tmp_home(monkeypatch):
-    """Isolate FREELLAMA_HOME under a tempdir for each test."""
+    """Isolate LMRELAY_HOME under a tempdir for each test."""
     with tempfile.TemporaryDirectory() as d:
         path = Path(d)
-        monkeypatch.setenv("FREELLAMA_HOME", str(path))
+        monkeypatch.setenv("LMRELAY_HOME", str(path))
         yield path
 
 

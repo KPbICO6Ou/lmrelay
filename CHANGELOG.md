@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Project renamed `freellama` → `lmrelay`.** Reflects the broader
+  scope: balancer / gateway for LLM providers with upcoming profiles
+  and tokens, not just a free-tier-only Ollama drop-in.
+  - PyPI: `pip install lmrelay`
+  - CLI: `lmrelay`, `lmrelay-watcher`
+  - Env vars: `FREELLAMA_*` → `LMRELAY_*`
+  - State dir: `~/.freellama/` → `~/.lmrelay/`
+  - Config file: `freellama.toml` → `lmrelay.toml`
+  - Docker prefix: `frl_*` → `lmr_*`
+  - systemd: `freellama.service` → `lmrelay.service`
+  - HTTP header: `X-Freellama-Request-Id` → `X-Lmrelay-Request-Id`
+  - Integration stub-token: `freellama-stub-token` → `lmrelay-stub-token`
+  Existing installs must migrate config + state by hand; there is no
+  automatic shim.
+
 ### Added
 - Google Gemini as an upstream provider via the OpenAI-compatible endpoint
   (`generativelanguage.googleapis.com/v1beta/openai`). `GEMINI_API_KEY[_N]`
@@ -19,12 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `embedding`); `core.aliases.model_task()` reads it (or falls back to
   a substring heuristic for other providers). `resolve_alias` filters by
   task so chat aliases never accidentally route to an embedding model.
-- `freellama ping` — lists every provider with its enabled/disabled
+- `lmrelay ping` — lists every provider with its enabled/disabled
   status (key configured / explicitly disabled / ready) and, unless
   `--no-probe` is passed, sends a minimal `Reply with one word: pong`
   chat request (max_tokens=4) to the first model of each enabled
   provider. Supports `--provider`, `--no-probe`, `--json`.
-- `FREELLAMA_DISABLED_PROVIDERS` env var — comma-separated list of
+- `LMRELAY_DISABLED_PROVIDERS` env var — comma-separated list of
   provider names that the router will skip even when their key is set.
   Disabled providers are dropped from `app.state.providers` at lifespan
   startup.
@@ -42,21 +58,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `providers.registry.load_provider_filters()` and a wiring step in
   `build_providers` that applies them.
 
-- `freellama.toml` config — sectioned by `[provider.X]` with one
+- `lmrelay.toml` config — sectioned by `[provider.X]` with one
   `[[provider.X.keys]]` block per credential. Resolution order:
-  `./freellama.toml` (local checkout, gitignored) →
-  `~/.freellama/freellama.toml` (installed) → built-in defaults.
+  `./lmrelay.toml` (local checkout, gitignored) →
+  `~/.lmrelay/lmrelay.toml` (installed) → built-in defaults.
   Process env vars override.
-- `freellama reload` CLI command + `POST /admin/reload` endpoint.
-  Re-reads `freellama.toml` and `.env`, rebuilds the key ring + active
+- `lmrelay reload` CLI command + `POST /admin/reload` endpoint.
+  Re-reads `lmrelay.toml` and `.env`, rebuilds the key ring + active
   provider list, clears the cooldown matrix. Host/port stay bound.
-  Auth via the existing `Authorization: Bearer <FREELLAMA_TOKEN>`.
-- `freellama.toml.example` template.
-- `deploy/systemd/freellama.service` and
-  `deploy/systemd/freellama-watcher.service` with `ExecReload=`
-  wired to `freellama reload`; `deploy/README.md` install guide.
-- `docker-compose.yml`: documents `freellama.toml` mount via
-  `./.freellama/`; sets `FREELLAMA_HOME=/root/.freellama`.
+  Auth via the existing `Authorization: Bearer <LMRELAY_TOKEN>`.
+- `lmrelay.toml.example` template.
+- `deploy/systemd/lmrelay.service` and
+  `deploy/systemd/lmrelay-watcher.service` with `ExecReload=`
+  wired to `lmrelay reload`; `deploy/README.md` install guide.
+- `docker-compose.yml`: documents `lmrelay.toml` mount via
+  `./.lmrelay/`; sets `LMRELAY_HOME=/root/.lmrelay`.
 - Per-key model filter — each `[[provider.X.keys]]` block may carry a
   `models = ["pattern", ...]` allow-list of fnmatch globs (e.g.
   `["*:free"]`, `["meta-llama/*"]`, `["gemini-2.5-*"]`). The router's
@@ -65,13 +81,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   missing → no filter. `KeyRing` now exposes `KeyEntry` records via
   `get_entries(provider)` and `find_entry(provider, api_key)`;
   `get(provider)` still returns `list[str]` for backward compatibility.
-  `freellama keys` shows `label` and `models` columns.
+  `lmrelay keys` shows `label` and `models` columns.
 - `Makefile` with developer targets:
   `install`, `test`, `lint`, `fmt`, `typecheck`, `check`,
   `clean`, `serve`, `reload`, `ping`, `build`, `docker`,
   `compose-up`, `compose-down`. `make` (no args) prints help.
-- `.gitignore`: ignores local `freellama.toml`, keeps
-  `freellama.toml.example` tracked; restructured into IDE / Python
+- `.gitignore`: ignores local `lmrelay.toml`, keeps
+  `lmrelay.toml.example` tracked; restructured into IDE / Python
   build / type-checker / dotenv / markdown sections, with broad
   `*.md` ignore + whitelist for `README.md`, `CHANGELOG.md`,
   `CONTRIBUTING.md`, and `docs/**/*.md`.
@@ -101,11 +117,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Local-only repo-root docs untracked: `CLAUDE.md`, `CONTEXT.md`,
   `ROADMAP.md` (kept on disk, ignored going forward).
-- `install.sh` — redundant with `pipx install freellama` /
-  `pip install freellama` / `uv tool install freellama`. The README
+- `install.sh` — redundant with `pipx install lmrelay` /
+  `pip install lmrelay` / `uv tool install lmrelay`. The README
   now points to those directly.
 
-## [0.0.1] - 2026-05-18
+## [0.0.0] - 2026-05-18 (as `freellama`)
 
 ### Added
 - Drop-in Ollama-compatible server on port 11434
@@ -120,11 +136,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Model resolver supporting virtual aliases (`free`, `fast`, `quality`, `coding`, `vision`, `embed`), Ollama-style short names, and pass-through provider IDs
 - CLI: `init`, `serve`, `keys`, `list`, `doctor`, `audit-models`, `bench`, `run`, `bind`, `migrate-ollama`, `telemetry`, `dashboard`, `version`
 - Agent integrations: `claude`, `openclaw`, `codex`, `gemini` (runners) and `aider`, `continue`, `cursor`, `lobechat` (binders)
-- `freellama-watcher` daemon that probes head-of-chain on a configurable interval
-- TUI dashboard (`freellama dashboard`) with live event tail and provider health bars
-- Bearer-token auth (optional, via `FREELLAMA_TOKEN`)
+- `lmrelay-watcher` daemon that probes head-of-chain on a configurable interval
+- TUI dashboard (`lmrelay dashboard`) with live event tail and provider health bars
+- Bearer-token auth (optional, via `LMRELAY_TOKEN`)
 - Loud LAN security banner when listening on `0.0.0.0` without an auth token
-- Opt-in telemetry (`FREELLAMA_TELEMETRY=on`), default OFF
+- Opt-in telemetry (`LMRELAY_TELEMETRY=on`), default OFF
 - Docker image + `docker-compose.yml` (`frl_app` + `frl_watcher` services)
 - GitHub Actions CI: lint + mypy + pytest matrix py3.11/3.12/3.13
 - MIT license

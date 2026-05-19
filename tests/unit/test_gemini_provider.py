@@ -4,8 +4,8 @@
 
 import httpx
 
-from freellama.core.aliases import model_task, resolve_alias
-from freellama.providers.gemini import (
+from lmrelay.core.aliases import model_task, resolve_alias
+from lmrelay.providers.gemini import (
     GeminiProvider,
     classify_gemini_model,
     is_free_model,
@@ -108,7 +108,7 @@ class FakeAliasProvider:
 
 def test_embeddings_do_not_leak_into_chat_aliases():
     """The reviewer's #1: free / fast / quality must not yield embedding models."""
-    from freellama.core.catalog_index import invalidate_catalog_index
+    from lmrelay.core.catalog_index import invalidate_catalog_index
     invalidate_catalog_index()
 
     provider = FakeAliasProvider(

@@ -5,15 +5,15 @@
 
 import pytest
 
-from freellama.core.types import ChatRequest, ChatResponseChunk
-from freellama.translators.canonical_to_openai import (
+from lmrelay.core.types import ChatRequest, ChatResponseChunk
+from lmrelay.translators.canonical_to_openai import (
     aggregate_chat_response,
     format_chat_stream,
     parse_chat_response,
     parse_chat_stream_chunk,
     serialize_chat_request,
 )
-from freellama.translators.openai_to_canonical import (
+from lmrelay.translators.openai_to_canonical import (
     normalize_stop,
     translate_chat_request,
     translate_completion_request,
@@ -56,7 +56,7 @@ def test_translate_embeddings():
 
 
 def test_serialize_chat_request_includes_extras():
-    from freellama.core.types import ChatMessage
+    from lmrelay.core.types import ChatMessage
     request = ChatRequest(
         model="x",
         messages=[ChatMessage(role="user", content="hi")],

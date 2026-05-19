@@ -2,7 +2,7 @@
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
-│                          freellama serve                             │
+│                          lmrelay serve                             │
 │                        :11434 (FastAPI app)                          │
 ├──────────────────────────────────────────────────────────────────────┤
 │                                                                      │
@@ -47,8 +47,8 @@
 - **Failover lives in `core/router.py`.** A single ordered loop over
   `(provider, key, model_id)` triples. Per-class cooldown decides what to
   skip; health-score decides the order.
-- **State files** live under `~/.freellama/`:
+- **State files** live under `~/.lmrelay/`:
   - `health.json` — sliding success window per `(provider, key)`
   - `catalog.json` — cached upstream model lists
   - `events.jsonl` — append-only dispatch log for the dashboard
-  - `watcher.json` — last probe state from `freellama-watcher`
+  - `watcher.json` — last probe state from `lmrelay-watcher`

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """ALIASES table + resolve_alias keyword and capability filters."""
 
-from freellama.core.aliases import ALIASES, resolve_alias
+from lmrelay.core.aliases import ALIASES, resolve_alias
 
 
 class FakeProvider:

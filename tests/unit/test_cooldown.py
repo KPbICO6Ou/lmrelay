@@ -4,8 +4,8 @@
 
 import time
 
-from freellama.core.cooldown import CooldownMatrix
-from freellama.core.errors import ErrorClass
+from lmrelay.core.cooldown import CooldownMatrix
+from lmrelay.core.errors import ErrorClass
 
 
 def test_mark_then_cooling():
@@ -38,7 +38,7 @@ def test_expiration(monkeypatch):
     matrix.mark("groq", "k1", ErrorClass.RATE_LIMIT)
     real_monotonic = time.monotonic
     monkeypatch.setattr(
-        "freellama.core.cooldown.time.monotonic",
+        "lmrelay.core.cooldown.time.monotonic",
         lambda: real_monotonic() + 10_000,
     )
     assert not matrix.is_cooling("groq", "k1")

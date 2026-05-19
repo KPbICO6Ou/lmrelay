@@ -4,7 +4,7 @@
 
 import json
 
-from freellama.translators.stream_framing import (
+from lmrelay.translators.stream_framing import (
     ndjson_chunk,
     parse_sse_data_line,
     sse_done,

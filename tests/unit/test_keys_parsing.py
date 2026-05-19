@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """collect_keys_with_prefix and KeyRing."""
 
-from freellama.core.keys import KeyRing, collect_keys_with_prefix, mask_key
+from lmrelay.core.keys import KeyRing, collect_keys_with_prefix, mask_key
 
 
 def test_single_primary_key():

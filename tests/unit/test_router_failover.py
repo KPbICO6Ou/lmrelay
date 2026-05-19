@@ -6,12 +6,12 @@ from collections.abc import AsyncIterator
 
 import pytest
 
-from freellama.core.cooldown import CooldownMatrix
-from freellama.core.errors import CanonicalError, ErrorClass
-from freellama.core.health import HealthTracker
-from freellama.core.keys import KeyRing
-from freellama.core.router import build_candidate_chain, dispatch_chat
-from freellama.core.types import ChatMessage, ChatRequest, ChatResponseChunk
+from lmrelay.core.cooldown import CooldownMatrix
+from lmrelay.core.errors import CanonicalError, ErrorClass
+from lmrelay.core.health import HealthTracker
+from lmrelay.core.keys import KeyRing
+from lmrelay.core.router import build_candidate_chain, dispatch_chat
+from lmrelay.core.types import ChatMessage, ChatRequest, ChatResponseChunk
 
 
 class FakeProvider:

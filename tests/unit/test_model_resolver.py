@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Three forms of model resolution."""
 
-from freellama.core.model_resolver import resolve_model_name
+from lmrelay.core.model_resolver import resolve_model_name
 
 
 class FakeProvider:
