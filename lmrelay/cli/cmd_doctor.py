@@ -51,7 +51,7 @@ def handle(args: argparse.Namespace) -> None:
         console.print(f"[green]OK[/green] port {config.port} is free")
     else:
         console.print(f"[yellow]WARN[/yellow] port {config.port} is in use "
-                      "(another Ollama running? See `lmrelay migrate-ollama`.)")
+                      "(another Ollama running? See `scripts/migrate-ollama.py`.)")
 
     suspicious = scan_hosts_file()
     if suspicious:

@@ -38,7 +38,7 @@ pytest. See all targets with `make`.
 ## Quickstart
 
 ```sh
-lmrelay init           # interactive wizard: writes ~/.lmrelay/.env
+lmrelay init           # interactive wizard: writes ~/.lmrelay/lmrelay.toml
 lmrelay serve          # starts the gateway on :11434
 
 # In another terminal — point any Ollama client at us:
@@ -79,18 +79,17 @@ Instead of typing a full model id, use:
 ## CLI
 
 ```
-lmrelay init           Interactive wizard: write ~/.lmrelay/.env
+lmrelay init           Interactive wizard: write ~/.lmrelay/lmrelay.toml
 lmrelay serve          Run the gateway
 lmrelay reload         Re-read lmrelay.toml + .env without restart
 lmrelay keys           Show recognised provider keys and health
 lmrelay list           List available models (per provider / alias)
 lmrelay doctor         Pre-flight checks (--claude / --openclaw)
 lmrelay ping           List providers (enabled/disabled) + tiny pong probe
-lmrelay audit-models   Probe each model with each key
+lmrelay audit          Probe each model with each key
 lmrelay bench          Benchmark p50/p95 latency per provider
 lmrelay run <agent>    Launch claude / openclaw / codex / gemini / ...
 lmrelay bind <agent>   Write persistent agent config (aider / continue / cursor / lobechat / ...)
-lmrelay migrate-ollama Move local Ollama to :11435 and register it as backend
 lmrelay telemetry      on / off / status
 lmrelay dashboard      TUI live dashboard
 lmrelay-watcher        Background head-of-chain probe (separate binary)
@@ -227,16 +226,29 @@ stay bound until a full restart.
 
 ## Multi-key rotation
 
-Every provider's env var accepts `_2`, `_3`, ... suffixes:
+Each provider accepts an array of credentials in `lmrelay.toml` — add as
+many `[[provider.X.keys]]` blocks as you have keys:
 
-```
-OPENROUTER_API_KEY=sk-or-v1-...
-OPENROUTER_API_KEY_2=sk-or-v1-...
-OPENROUTER_API_KEY_3=sk-or-v1-...
+```toml
+[provider.openrouter]
+
+[[provider.openrouter.keys]]
+api_key = "sk-or-v1-..."
+label   = "personal"
+
+[[provider.openrouter.keys]]
+api_key = "sk-or-v1-..."
+label   = "work"
+
+[[provider.openrouter.keys]]
+api_key = "sk-or-v1-..."
+label   = "backup"
 ```
 
 When the active key hits a 429 / quota, the router automatically rotates to
-the next key and puts the offender in cooldown.
+the next key and puts the offender in cooldown. Optional `models = [...]`
+on a key restricts it to specific model patterns (fnmatch globs); see
+[`lmrelay.toml.example`](./lmrelay.toml.example) for the full schema.
 
 ## Security
 

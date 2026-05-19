@@ -55,9 +55,9 @@ lmrelay = "lmrelay.cli.main:main"
 lmrelay-watcher = "lmrelay.cli.watcher:main"
 
 [project.urls]
-Homepage = "https://github.com/lmrelay/lmrelay"
-Repository = "https://github.com/lmrelay/lmrelay"
-Issues = "https://github.com/lmrelay/lmrelay/issues"
+Homepage = "https://github.com/KPbICO6Ou/lmrelay"
+Repository = "https://github.com/KPbICO6Ou/lmrelay"
+Issues = "https://github.com/KPbICO6Ou/lmrelay/issues"
 
 [tool.hatch.version]
 path = "lmrelay/__init__.py"

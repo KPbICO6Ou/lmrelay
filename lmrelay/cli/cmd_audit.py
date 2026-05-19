@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""lmrelay audit-models — live-probe each model with each key."""
+"""lmrelay audit — live-probe each model with each key."""
 
 import argparse
 import asyncio
@@ -21,7 +21,7 @@ from lmrelay.providers.registry import build_providers, refresh_all_catalogs
 
 
 def add_parser(sub: argparse._SubParsersAction) -> None:
-    parser = sub.add_parser("audit-models", help="Probe each model with each key")
+    parser = sub.add_parser("audit", help="Probe each model with each key")
     parser.add_argument("--provider", default=None)
     parser.add_argument("--limit", type=int, default=10, help="max models per provider")
     parser.add_argument("--json", action="store_true")
@@ -69,7 +69,7 @@ async def run(args: argparse.Namespace) -> None:
         return
 
     console = Console()
-    table = Table(title="audit-models")
+    table = Table(title="audit")
     table.add_column("provider")
     table.add_column("key")
     table.add_column("model")

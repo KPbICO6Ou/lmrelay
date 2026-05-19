@@ -134,7 +134,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Persistent health tracker (sliding window of 50, JSON-on-disk)
 - Multi-key parsing (`OPENROUTER_API_KEY`, `OPENROUTER_API_KEY_2`, `_3`, ...)
 - Model resolver supporting virtual aliases (`free`, `fast`, `quality`, `coding`, `vision`, `embed`), Ollama-style short names, and pass-through provider IDs
-- CLI: `init`, `serve`, `keys`, `list`, `doctor`, `audit-models`, `bench`, `run`, `bind`, `migrate-ollama`, `telemetry`, `dashboard`, `version`
+- CLI: `init`, `serve`, `keys`, `list`, `doctor`, `audit`, `bench`, `run`, `bind`, `telemetry`, `dashboard`, `version`
+- Host helper script `scripts/migrate-ollama.py` (moves a local Ollama off :11434 and registers it as a backend)
 - Agent integrations: `claude`, `openclaw`, `codex`, `gemini` (runners) and `aider`, `continue`, `cursor`, `lobechat` (binders)
 - `lmrelay-watcher` daemon that probes head-of-chain on a configurable interval
 - TUI dashboard (`lmrelay dashboard`) with live event tail and provider health bars

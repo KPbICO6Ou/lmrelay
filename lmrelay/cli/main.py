@@ -16,7 +16,6 @@ from lmrelay.cli import (
     cmd_init,
     cmd_keys,
     cmd_list,
-    cmd_migrate_ollama,
     cmd_ping,
     cmd_reload,
     cmd_run,
@@ -44,7 +43,6 @@ def build_parser() -> argparse.ArgumentParser:
     cmd_bench.add_parser(sub)
     cmd_run.add_parser(sub)
     cmd_bind.add_parser(sub)
-    cmd_migrate_ollama.add_parser(sub)
     cmd_telemetry.add_parser(sub)
     cmd_dashboard.add_parser(sub)
     return parser

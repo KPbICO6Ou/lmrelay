@@ -166,7 +166,6 @@ lmrelay/
 │   │   ├── cmd_audit.py
 │   │   ├── cmd_run.py          # run claude / openclaw / codex / gemini
 │   │   ├── cmd_bind.py         # bind aider / continue / cursor / lobechat
-│   │   ├── cmd_migrate_ollama.py
 │   │   ├── cmd_telemetry.py
 │   │   ├── cmd_dashboard.py    # TUI on rich
 │   │   └── watcher.py          # entry "lmrelay-watcher"
@@ -1510,11 +1509,10 @@ def build_tags_response(providers: dict[str, BaseProvider]) -> dict:
 | `lmrelay keys` | which keys are recognised / cooling / health-score |
 | `lmrelay list [--provider X] [--alias Y]` | list of available models |
 | `lmrelay doctor [--claude / --openclaw]` | pre-flight: keys, port, `/etc/hosts`, agent specifics |
-| `lmrelay audit-models` | live-probes every model with every key, updates catalog + health |
+| `lmrelay audit` | live-probes every model with every key, updates catalog + health |
 | `lmrelay bench [--provider X]` | p50/p95/tok-s per provider |
 | `lmrelay run claude / openclaw / codex / gemini` | env-inject + exec the agent CLI |
 | `lmrelay bind aider / continue / cursor / lobechat` | writes a permanent agent config |
-| `lmrelay migrate-ollama` | moves the local Ollama from 11434 to 11435, registers it as a backend |
 | `lmrelay telemetry [on/off/status]` | controls the opt-in beacon |
 | `lmrelay dashboard` | TUI on `rich` — token counter, provider health, rotation log |
 | `lmrelay-watcher [--interval N] [--once] [--status]` | separate binary, daemon |
@@ -1534,7 +1532,7 @@ import sys
 from lmrelay import __version__
 from lmrelay.cli import (
     cmd_audit, cmd_bench, cmd_bind, cmd_dashboard, cmd_doctor,
-    cmd_init, cmd_keys, cmd_list, cmd_migrate_ollama, cmd_run,
+    cmd_init, cmd_keys, cmd_list, cmd_run,
     cmd_serve, cmd_telemetry,
 )
 
@@ -1556,7 +1554,6 @@ def build_parser() -> argparse.ArgumentParser:
     cmd_bench.add_parser(sub)
     cmd_run.add_parser(sub)
     cmd_bind.add_parser(sub)
-    cmd_migrate_ollama.add_parser(sub)
     cmd_telemetry.add_parser(sub)
     cmd_dashboard.add_parser(sub)
     return parser
